@@ -324,7 +324,7 @@ fn power(s: Sysinfo*) {
 
 fn main() -> int32 {
   var s: Sysinfo;
-  var what: uint32 = (uint32)(SYSINFO_ALL | SYSINFO_PROC_IO | SYSINFO_PROC_FILES);
+  var what: uint32 = (uint32)(SYSINFO_ALL | SYSINFO_PROC_IO | SYSINFO_PROC_FILES | SYSINFO_PROC_SHARED);
   var r: int32 = sysinfo_open_at(&s, what, ROOT);
   t_int("open", (int64)r, 0);
   system(&s);
@@ -345,6 +345,11 @@ fn main() -> int32 {
   procs(&s);
   mem(&s);
   sysinfo_close(&s);
+  sysinfo_close(&s);
+  // without SYSINFO_PROC_SHARED, statm is not read
+  sysinfo_open_at(&s, (uint32)SYSINFO_PROC, ROOT);
+  t_int("shared off", sysinfo_proc_find(&s.procs, 42)->shared, -1);
+  t_int("rss still read", sysinfo_proc_find(&s.procs, 42)->rss, 500 * 4096);
   sysinfo_close(&s);
   t_int("refresh after close", (int64)sysinfo_refresh(&s, what), (int64)SYSINFO_E_NOTOPEN);
   // a root with nothing in it: every section reports, nothing crashes

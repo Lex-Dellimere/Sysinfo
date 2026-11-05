@@ -38,7 +38,7 @@ fn main() -> int32 {
 | Memory | `SYSINFO_MEM` | total, used, available, free, buffers, cached, shared; swap total/used/free; swap in/out per second |
 | Disks | `SYSINFO_DISK` | mounted file systems (device, mount point, type, options, read-only, sizes, inodes); per block device bytes and operations per second and busy % |
 | Network | `SYSINFO_NET` | interfaces (MAC, IPv4 and IPv6 addresses, MTU, up/running, speed) with counters and per-second rates; TCP and UDP socket counts |
-| Processes | `SYSINFO_PROC` | pid, parent, name, command line, executable, state, user and group, nice and priority, threads, start time, CPU %, memory (RSS, virtual, shared, %); a parent/child tree; with `SYSINFO_PROC_IO` and `SYSINFO_PROC_FILES` also I/O per second and open files |
+| Processes | `SYSINFO_PROC` | pid, parent, name, command line, executable, state, user and group, nice and priority, threads, start time, CPU %, memory (RSS, virtual, %); a parent/child tree; with `SYSINFO_PROC_IO`, `SYSINFO_PROC_FILES` and `SYSINFO_PROC_SHARED` also I/O per second, open files and shared memory |
 | Sensors | `SYSINFO_SENSORS` | every hwmon temperature, fan, voltage, power and current input, with labels and limits |
 | GPUs | `SYSINFO_GPU` | vendor, name, driver, PCI slot, utilisation, video memory, temperature, power, clocks (AMD and Intel through sysfs, NVIDIA through `/proc/driver/nvidia` and, with `SYSINFO_GPU_NVSMI`, `nvidia-smi`) |
 | Battery | `SYSINFO_BATTERY` | mains online; per battery: status, capacity, rate, voltage, energy, health, time to empty/full, cycle count |
@@ -92,7 +92,7 @@ libraries it learned from are in [docs/references.md](docs/references.md).
 
 `mbuild bench` times each section's refresh. On a 16-thread Ryzen 7 8845HS laptop
 with 545 processes, a full refresh of every section takes about 20 ms, most of
-it the process list (about 17 µs per process). psutil 7.0 takes about 300 ms for
+it the process list (about 8 to 9 µs per process). psutil 7.0 takes about 300 ms for
 the same information on the same machine.
 
 ## License

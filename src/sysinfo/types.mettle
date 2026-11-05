@@ -23,6 +23,7 @@ export const SYSINFO_ALL = 511;
 export const SYSINFO_PROC_IO = 1024;      // per-process I/O (often needs root)
 export const SYSINFO_PROC_FILES = 2048;   // per-process open file count
 export const SYSINFO_GPU_NVSMI = 4096;    // run nvidia-smi for NVIDIA figures
+export const SYSINFO_PROC_SHARED = 8192;  // per-process shared memory (one more read each)
 
 // ---- status codes ----------------------------------------------------------
 export const SYSINFO_OK = 0;
@@ -231,7 +232,7 @@ export struct SysinfoProc {
   cpu_total_pct: float64;   // percent of the whole machine
   rss: int64;               // bytes
   vms: int64;
-  shared: int64;
+  shared: int64;            // with SYSINFO_PROC_SHARED, else -1
   mem_pct: float64;         // rss / total memory
   io_read_bytes: int64;     // storage bytes, with SYSINFO_PROC_IO
   io_write_bytes: int64;

@@ -40,10 +40,11 @@ fn sysinfo_close(s: Sysinfo*)
 
 `what` is a set of section flags: `SYSINFO_SYSTEM`, `SYSINFO_CPU`,
 `SYSINFO_MEM`, `SYSINFO_DISK`, `SYSINFO_NET`, `SYSINFO_PROC`,
-`SYSINFO_SENSORS`, `SYSINFO_GPU`, `SYSINFO_BATTERY`, or `SYSINFO_ALL`. Three
+`SYSINFO_SENSORS`, `SYSINFO_GPU`, `SYSINFO_BATTERY`, or `SYSINFO_ALL`. Four
 extras turn on costly details: `SYSINFO_PROC_IO` (per-process I/O, which
 usually needs root for other users' processes), `SYSINFO_PROC_FILES`
-(per-process open file count) and `SYSINFO_GPU_NVSMI` (run `nvidia-smi`, which
+(per-process open file count), `SYSINFO_PROC_SHARED` (per-process shared
+memory, one more file read per process) and `SYSINFO_GPU_NVSMI` (run `nvidia-smi`, which
 can wake a sleeping NVIDIA GPU).
 
 `sysinfo_open` sets up the sections and takes a first sample. Rates and
@@ -176,7 +177,8 @@ IPv6), counters `rx_bytes`, `tx_bytes`, `rx_packets`, `tx_packets`,
 | `utime_s`, `stime_s` | float64 | CPU seconds used |
 | `cpu_pct` | float64 | percent of one core (400 = four busy cores) |
 | `cpu_total_pct` | float64 | percent of the whole machine |
-| `rss`, `vms`, `shared` | int64 | bytes |
+| `rss`, `vms` | int64 | bytes |
+| `shared` | int64 | bytes; with `SYSINFO_PROC_SHARED`, else -1 |
 | `mem_pct` | float64 | RSS of total memory |
 | `io_read_bytes`, `io_write_bytes` | int64 | storage I/O; with `SYSINFO_PROC_IO` |
 | `io_read_bps`, `io_write_bps` | float64 | with `SYSINFO_PROC_IO` |

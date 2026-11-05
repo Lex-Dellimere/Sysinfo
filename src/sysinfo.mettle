@@ -17,7 +17,7 @@ import "sysinfo/os/none.mettle" if windows;
 import "sysinfo/os/none.mettle" if macos;
 import "sysinfo/procs.mettle";
 
-export const SYSINFO_VERSION: string = "0.1.0";
+export const SYSINFO_VERSION: string = "0.1.1";
 
 // Opens a sampler for the sections in `what` (SYSINFO_* flags, plus any
 // extras such as SYSINFO_PROC_IO) and takes a first sample. Rates and

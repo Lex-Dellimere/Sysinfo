@@ -91,7 +91,7 @@ No code was copied from any of them; these are the ideas taken.
 | memory | 20-47 µs |
 | disks | 57-135 µs |
 | network | 0.4-0.8 ms |
-| processes | 5.7-12 ms |
+| processes | 4.4-5 ms (6-12 ms with `SYSINFO_PROC_SHARED`) |
 | sensors | 0.7 ms |
 | GPUs | 4-13 µs |
 | batteries | 0.14-0.38 ms |

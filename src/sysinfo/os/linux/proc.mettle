@@ -1,6 +1,6 @@
 // Processes: one pass over /proc/<pid>/ per refresh (proc(5)).
 //   stat:    name, state, ppid, times, priority, nice, threads, start, sizes
-//   statm:   shared pages
+//   statm:   shared pages (only with SYSINFO_PROC_SHARED)
 //   status:  real uid and gid (read once per process)
 //   cmdline, exe: read once per process, as btop and Rust's sysinfo do
 //   io, fd/: only with SYSINFO_PROC_IO and SYSINFO_PROC_FILES
@@ -41,6 +41,7 @@ export struct SysinfoLxProc {
   n_groups: int32;
   want_io: bool;
   want_files: bool;
+  want_shared: bool;
 }
 
 // ---- users and groups ------------------------------------------------------
@@ -311,12 +312,15 @@ fn sysinfo_lx_proc_read(st: SysinfoLxProc*, c: SysinfoLxCtx*, pool: SysinfoLxPoo
   p->name = sysinfo_lx_pool_add(pool, sysinfo_lx_long_name(name, p->cmdline));
   if (c->ncpu > 0) { p->cpu_total_pct = p->cpu_pct / (float64)c->ncpu; }
   if (c->mem_total > 0) { p->mem_pct = (float64)p->rss * 100.0 / (float64)c->mem_total; }
-  // shared pages
-  path.n = base;
-  sysinfo_lx_path_add(&path, "/statm");
-  var tmp: uint8[128];
-  var m2: int64 = sysinfo_lx_read_small(sysinfo_lx_path_str(&path), &tmp[0], 128);
+  // shared pages, only when asked for: statm is one more file per process
   p->shared = -1;
+  var m2: int64 = 0;
+  var tmp: uint8[128];
+  if (st->want_shared) {
+    path.n = base;
+    sysinfo_lx_path_add(&path, "/statm");
+    m2 = sysinfo_lx_read_small(sysinfo_lx_path_str(&path), &tmp[0], 128);
+  }
   if (m2 > 0) {
     var s: SysinfoLxScan = sysinfo_lx_scan(&tmp[0], m2);
     sysinfo_lx_u64(&s);
@@ -385,6 +389,7 @@ export fn sysinfo_lx_proc_init(st: SysinfoLxProc*, c: SysinfoLxCtx*, out: Sysinf
   if (n > 0) { st->groups = sysinfo_lx_load_ids(&st->perm, sysinfo_lx_view(c->buf.p, n), &st->n_groups); }
   st->want_io = (what & (uint32)SYSINFO_PROC_IO) != (uint32)0;
   st->want_files = (what & (uint32)SYSINFO_PROC_FILES) != (uint32)0;
+  st->want_shared = (what & (uint32)SYSINFO_PROC_SHARED) != (uint32)0;
   return SYSINFO_OK;
 }
 
@@ -392,6 +397,7 @@ export fn sysinfo_lx_proc_init(st: SysinfoLxProc*, c: SysinfoLxCtx*, out: Sysinf
 export fn sysinfo_lx_proc_extras(st: SysinfoLxProc*, what: uint32) {
   if ((what & (uint32)SYSINFO_PROC_IO) != (uint32)0) { st->want_io = true; }
   if ((what & (uint32)SYSINFO_PROC_FILES) != (uint32)0) { st->want_files = true; }
+  if ((what & (uint32)SYSINFO_PROC_SHARED) != (uint32)0) { st->want_shared = true; }
 }
 
 export fn sysinfo_lx_proc_refresh(st: SysinfoLxProc*, c: SysinfoLxCtx*, out: SysinfoProcs*) -> int32 {
