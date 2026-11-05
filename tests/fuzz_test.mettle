@@ -1,0 +1,159 @@
+// Feeds random and mutated text to every parser of the Linux backend. A
+// pass means no crash, no hang and no out-of-range read (debug builds
+// check slice bounds).
+import "std/io";
+import "std/mem";
+import "sysinfo";
+import "tutil";
+
+var g_seed: uint64 = (uint64)88172645463325252;
+
+fn rnd() -> uint64 {
+  g_seed = g_seed ^ (g_seed << (uint64)13);
+  g_seed = g_seed ^ (g_seed >> (uint64)7);
+  g_seed = g_seed ^ (g_seed << (uint64)17);
+  return g_seed;
+}
+
+fn below(n: int64) -> int64 { return (int64)(rnd() % (uint64)n); }
+
+const ALPHA: string = "0123456789 \t\n:()/\\-.,abcxyzRSZcpu\"'=#[]";
+
+// Random text, or a seed text with random bytes changed, cut or repeated.
+fn gen(buf: uint8*, cap: int64, seed: string) -> int64 {
+  var mode: int64 = below(4);
+  var n: int64 = 0;
+  if (mode == 0 || seed.length == (uint64)0) {
+    n = below(cap);
+    for k in 0..n {
+      if (below(8) == 0) { buf[k] = (uint8)below(256); }
+      else { buf[k] = (uint8)ALPHA[below((int64)ALPHA.length)]; }
+    }
+    return n;
+  }
+  n = (int64)seed.length;
+  if (n > cap) { n = cap; }
+  memcpy(buf, seed.chars, n);
+  var edits: int64 = 1 + below(8);
+  for e in 0..edits {
+    if (n == 0) { break; }
+    var at: int64 = below(n);
+    var op: int64 = below(4);
+    if (op == 0) { buf[at] = (uint8)below(256); }
+    if (op == 1) { buf[at] = (uint8)ALPHA[below((int64)ALPHA.length)]; }
+    if (op == 2) { n = at; }                                     // cut
+    if (op == 3 && n < cap) { buf[n] = buf[at]; n = n + 1; }       // grow
+  }
+  return n;
+}
+
+const STAT: string = "cpu  10 2 3 40 5 6 7 8 0 0\ncpu0 10 2 3 40 5 6 7 8 0 0\nintr 99 1\nctxt 77\nbtime 1700000000\n";
+const INFO: string = "processor\t: 0\nvendor_id\t: X\nmodel name\t: Y\ncpu MHz\t\t: 1.5\nCPU implementer\t: 0x41\nCPU part\t: 0xd0b\n";
+const MEM: string = "MemTotal: 100 kB\nMemFree: 50 kB\nMemAvailable: 60 kB\nSwapTotal: 10 kB\nSwapFree: 5 kB\n";
+const MOUNTS: string = "/dev/sda1 / ext4 rw 0 0\nproc /proc proc rw 0 0\n/dev/x /a\\040b vfat ro 0 0\n";
+const FSTYPES: string = "nodev\tproc\n\text4\n\tvfat\n";
+const DISKS: string = "   8 0 sda 1 2 3 4 5 6 7 8 9 10 11\n   8 1 sda1 1 2 3 4 5 6 7 8 9 10 11\n";
+const NETDEV: string = "h\nh\n  eth0: 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16\n    lo: 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1\n";
+const PIDSTAT: string = "42 (my app) S 1 42 42 0 -1 0 0 0 0 0 5 6 0 0 20 0 1 0 99 1000 10 0\n";
+const PIDSTATUS: string = "Name:\tx\nUid:\t1000\t1000\t1000\t1000\nGid:\t100\t100\t100\t100\n";
+const PIDIO: string = "read_bytes: 1\nwrite_bytes: 2\n";
+const SOCK: string = "TCP: inuse 1 orphan 2 tw 3\nUDP: inuse 4\nTCP6: inuse 5\n";
+const NVSMI: string = "00000000:01:00.0, GPU, 1, 2, 3, 4, 5.5, [N/A], 7, 8\n";
+const PCI: string = "1002  A\n\t73bf  B\n\t\t1 2  C\n8086  I\nC 03 D\n";
+const OSREL: string = "NAME=\"A\"\nID=b\nVERSION_ID='1'\n";
+
+fn main() -> int32 {
+  var cap: int64 = 600;
+  var buf: uint8* = (uint8*)malloc(cap);
+  var c: SysinfoLxCtx;
+  sysinfo_lx_ctx_init(&c, "tests/fixtures/none");
+  var cpu: SysinfoLxCpu;
+  var cpu_out: SysinfoCpu;
+  var mem_out: SysinfoMem;
+  var sys_out: SysinfoSystem;
+  var disk: SysinfoLxDisk;
+  var disk_out: SysinfoDisk;
+  var net: SysinfoLxNet;
+  var net_out: SysinfoNet;
+  var gpu: SysinfoLxGpu;
+  var gpu_out: SysinfoGpus;
+  var pool: SysinfoLxPool;
+  var rounds: int32 = 4000;
+  for r in 0..rounds {
+    sysinfo_lx_pool_reset(&pool);
+    var n: int64 = gen(buf, cap, STAT);
+    var t: string = sysinfo_lx_view(buf, n);
+    sysinfo_lx_cpu_parse_stat(&cpu, &cpu_out, t, 1.0);
+    sysinfo_lx_ctx_parse_stat(&c, t);
+    n = gen(buf, cap, INFO);
+    sysinfo_lx_cpu_parse_cpuinfo(&cpu, &cpu_out, sysinfo_lx_view(buf, n), true, true);
+    n = gen(buf, cap, MEM);
+    sysinfo_lx_mem_parse(&mem_out, sysinfo_lx_view(buf, n));
+    sysinfo_lx_meminfo_key(sysinfo_lx_view(buf, n), "MemTotal");
+    var pin: int64 = 0;
+    var pout: int64 = 0;
+    sysinfo_lx_vmstat_swap(sysinfo_lx_view(buf, n), &pin, &pout);
+    n = gen(buf, cap, "12.5 3.0\n");
+    sysinfo_lx_system_parse_uptime(&sys_out, sysinfo_lx_view(buf, n));
+    n = gen(buf, cap, "0.1 0.2 0.3 1/2 3\n");
+    sysinfo_lx_system_parse_loadavg(&sys_out, sysinfo_lx_view(buf, n));
+    n = gen(buf, cap, OSREL);
+    sysinfo_lx_osrel_value(sysinfo_lx_view(buf, n), "NAME");
+    sysinfo_lx_utmp_users(buf, n);
+    n = gen(buf, cap, MOUNTS);
+    sysinfo_lx_disk_parse_mounts(&disk, &disk_out, &pool, sysinfo_lx_view(buf, n), FSTYPES, false);
+    n = gen(buf, cap, DISKS);
+    sysinfo_lx_disk_parse_stats(&disk, &c, &disk_out, &pool, sysinfo_lx_view(buf, n), 1.0);
+    n = gen(buf, cap, NETDEV);
+    sysinfo_lx_net_parse_dev(&net, &c, &net_out, &pool, sysinfo_lx_view(buf, n), 1.0);
+    n = gen(buf, cap, SOCK);
+    sysinfo_lx_parse_sockstat(&net_out, sysinfo_lx_view(buf, n));
+    // netlink: random bytes, plus a valid header now and then
+    n = gen(buf, cap, "");
+    if (n >= 16 && below(2) == 0) {
+      *((uint32*)buf) = (uint32)below(n + 8);
+      *((uint16*)(buf + 4)) = (uint16)(18 + below(4));
+    }
+    net.n_raw = 0;
+    sysinfo_lx_nl_parse(&net, buf, n);
+    sysinfo_lx_net_attach(&net, &net_out, &pool);
+    var p: SysinfoProc;
+    var name: string;
+    var ticks: int64 = 0;
+    n = gen(buf, cap, PIDSTAT);
+    sysinfo_lx_parse_pid_stat(sysinfo_lx_view(buf, n), &p, &name, &ticks, 4096);
+    var uid: int32 = 0;
+    var gid: int32 = 0;
+    n = gen(buf, cap, PIDSTATUS);
+    sysinfo_lx_parse_pid_status(sysinfo_lx_view(buf, n), &uid, &gid);
+    var rd: int64 = 0;
+    var wr: int64 = 0;
+    n = gen(buf, cap, PIDIO);
+    sysinfo_lx_parse_pid_io(sysinfo_lx_view(buf, n), &rd, &wr);
+    n = gen(buf, cap, "a b c");
+    if (n > 1) { buf[1] = (uint8)0; }
+    sysinfo_lx_cmdline(buf, n);
+    var v: string;
+    var d: string;
+    n = gen(buf, cap, PCI);
+    sysinfo_lx_pci_names(sysinfo_lx_view(buf, n), 4098, 29631, &v, &d);
+    n = gen(buf, cap, NVSMI);
+    sysinfo_lx_gpu_parse_nvsmi(&gpu, &gpu_out, &pool, sysinfo_lx_view(buf, n));
+    if (gpu_out.n > 64) { gpu_out.n = 0; }   // keep the list from growing for ever
+    n = gen(buf, cap, "/mnt/a\\040b");
+    sysinfo_lx_unescape(&pool, sysinfo_lx_view(buf, n));
+    sysinfo_lx_opts_ro(sysinfo_lx_view(buf, n));
+    sysinfo_lx_natcmp(sysinfo_lx_view(buf, n), "hwmon10");
+    var kind: int32 = 0;
+    var scale: float64 = 0.0;
+    var idx: int32 = 0;
+    var pre: int32 = 0;
+    sysinfo_lx_hwmon_input(sysinfo_lx_view(buf, n), &kind, &scale, &idx, &pre);
+    var out6: uint8[64];
+    for k in 0..16 { buf[k] = (uint8)below(256); if (below(3) == 0) { buf[k] = (uint8)0; } }
+    sysinfo_lx_fmt_ipv6(buf, &out6[0]);
+  }
+  t_ok("survived", true);
+  free(buf);
+  return t_done("fuzz");
+}

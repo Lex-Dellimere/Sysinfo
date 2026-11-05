@@ -1,0 +1,63 @@
+// A smoke test on the machine running the tests: every section opens,
+// refreshes twice, and gives sane values. Values that depend on the
+// hardware are only checked when present.
+import "std/io";
+import "std/time";
+import "std/process";
+import "sysinfo";
+import "tutil";
+
+fn main() -> int32 {
+  var s: Sysinfo;
+  var what: uint32 = (uint32)(SYSINFO_ALL | SYSINFO_PROC_IO | SYSINFO_PROC_FILES);
+  var r: int32 = sysinfo_open(&s, what);
+  t_ok("open", r == SYSINFO_OK || r == SYSINFO_E_IO);
+  time_sleep_ms(200);
+  sysinfo_refresh(&s, what);
+  t_ok("hostname", s.system.hostname.length > (uint64)0);
+  t_ok("kernel", s.system.kernel_version.length > (uint64)0);
+  t_ok("uptime", s.system.uptime_s > 0.0);
+  t_ok("boot", s.system.boot_time > 1000000000);
+  t_ok("logical", s.cpu.logical > 0);
+  t_ok("busy range", s.cpu.total.busy >= 0.0 && s.cpu.total.busy <= 100.0);
+  var sum: float64 = s.cpu.total.user + s.cpu.total.nice + s.cpu.total.system + s.cpu.total.irq
+    + s.cpu.total.softirq + s.cpu.total.iowait + s.cpu.total.idle + s.cpu.total.steal;
+  t_ok("shares add to 100", sum > 99.0 && sum < 101.0);
+  t_ok("mem", s.mem.total > 0 && s.mem.used > 0 && s.mem.used <= s.mem.total);
+  var root_seen: bool = false;
+  for i in 0..s.disk.n_fs {
+    if (s.disk.fs[i].mount == "/") { root_seen = true; t_ok("root size", s.disk.fs[i].total > 0); }
+  }
+  t_ok("root fs", root_seen);
+  var lo_seen: bool = false;
+  for i in 0..s.net.n_ifs {
+    var f: SysinfoNetIf* = &s.net.ifs[i];
+    if (f->loopback) {
+      lo_seen = true;
+      var has: bool = false;
+      for k in 0..f->n_addrs { if (f->addrs[k].addr == "127.0.0.1") { has = true; } }
+      t_ok("lo has 127.0.0.1", has);
+    }
+  }
+  t_ok("loopback", lo_seen);
+  t_ok("procs", s.procs.n > 1);
+  var me: SysinfoProc* = sysinfo_proc_find(&s.procs, (int32)proc_pid());
+  t_ok("self found", me != 0);
+  if (me != 0) {
+    t_ok("self rss", me->rss > 0);
+    t_ok("self exe", me->exe.length > (uint64)0);
+    t_ok("self files", me->open_files >= 3);
+    t_ok("self user", me->user.length > (uint64)0);
+    t_ok("self parent", me->parent >= 0);
+  }
+  t_int("signal 0 to self", (int64)sysinfo_signal((int32)proc_pid(), 0), 0);
+  for i in 0..s.sensors.n { t_ok("sensor chip", s.sensors.list[i].chip.length > (uint64)0); }
+  for i in 0..s.gpus.n { t_ok("gpu slot", s.gpus.list[i].pci_slot.length > (uint64)0); }
+  for i in 0..s.power.n {
+    var b: SysinfoBattery* = &s.power.list[i];
+    t_ok("battery pct", b->capacity_pct <= 100.0);
+  }
+  println("live: {s.system.hostname}, {s.cpu.logical} CPUs, {s.procs.n} processes, {s.disk.n_fs} file systems, {s.net.n_ifs} interfaces, {s.sensors.n} sensors, {s.gpus.n} GPUs, {s.power.n} batteries");
+  sysinfo_close(&s);
+  return t_done("live");
+}

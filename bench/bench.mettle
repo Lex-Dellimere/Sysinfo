@@ -1,0 +1,32 @@
+// Times sysinfo_refresh on this machine: each section alone, then all of
+// them, as the mean of many refreshes. Run with `mbuild bench`.
+import "std/io";
+import "std/time";
+import "sysinfo";
+
+fn bench_one(s: Sysinfo*, what: uint32, label: string, rounds: int32) {
+  sysinfo_refresh(s, what);
+  var t0: int64 = time_mono_ns();
+  for i in 0..rounds { sysinfo_refresh(s, what); }
+  var us: float64 = (float64)(time_mono_ns() - t0) / 1000.0 / (float64)rounds;
+  println("{label}: {us} us per refresh");
+}
+
+fn main() -> int32 {
+  var s: Sysinfo;
+  var r: int32 = sysinfo_open(&s, (uint32)SYSINFO_ALL);
+  if (r != SYSINFO_OK) { println("open: {sysinfo_strerror(r)}"); }
+  println("{s.cpu.logical} CPUs, {s.procs.n} processes, {s.disk.n_fs} file systems, {s.net.n_ifs} interfaces, {s.sensors.n} sensors");
+  bench_one(&s, (uint32)SYSINFO_SYSTEM, "system ", 2000);
+  bench_one(&s, (uint32)SYSINFO_CPU, "cpu    ", 2000);
+  bench_one(&s, (uint32)SYSINFO_MEM, "mem    ", 2000);
+  bench_one(&s, (uint32)SYSINFO_DISK, "disk   ", 1000);
+  bench_one(&s, (uint32)SYSINFO_NET, "net    ", 1000);
+  bench_one(&s, (uint32)SYSINFO_PROC, "proc   ", 100);
+  bench_one(&s, (uint32)SYSINFO_SENSORS, "sensors", 1000);
+  bench_one(&s, (uint32)SYSINFO_GPU, "gpu    ", 1000);
+  bench_one(&s, (uint32)SYSINFO_BATTERY, "battery", 1000);
+  bench_one(&s, (uint32)SYSINFO_ALL, "all    ", 100);
+  sysinfo_close(&s);
+  return 0;
+}

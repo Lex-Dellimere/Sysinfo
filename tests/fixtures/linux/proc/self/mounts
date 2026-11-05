@@ -1,0 +1,6 @@
+sysfs /sys sysfs rw,nosuid 0 0
+proc /proc proc rw 0 0
+/dev/sda1 / ext4 rw,relatime 0 0
+/dev/sda2 /mnt/my\040disk ext4 ro,relatime 0 0
+tmpfs /run tmpfs rw 0 0
+pool/data /data zfs rw,xattr 0 0

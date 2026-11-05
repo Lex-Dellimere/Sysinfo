@@ -1,0 +1,6 @@
+nodev	sysfs
+nodev	proc
+nodev	tmpfs
+	ext4
+nodev	zfs
+	vfat

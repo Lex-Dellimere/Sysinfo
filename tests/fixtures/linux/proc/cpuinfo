@@ -1,0 +1,28 @@
+processor	: 0
+vendor_id	: GenuineIntel
+model name	: Fixture CPU 3000 @ 3.00GHz
+cpu MHz		: 2400.000
+physical id	: 0
+core id		: 0
+
+processor	: 1
+vendor_id	: GenuineIntel
+model name	: Fixture CPU 3000 @ 3.00GHz
+cpu MHz		: 2500.000
+physical id	: 0
+core id		: 1
+
+processor	: 2
+vendor_id	: GenuineIntel
+model name	: Fixture CPU 3000 @ 3.00GHz
+cpu MHz		: 2600.000
+physical id	: 0
+core id		: 0
+
+processor	: 3
+vendor_id	: GenuineIntel
+model name	: Fixture CPU 3000 @ 3.00GHz
+cpu MHz		: 3100.500
+physical id	: 0
+core id		: 1
+

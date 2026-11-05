@@ -1,0 +1,6 @@
+PRETTY_NAME="Fixture Linux 1.0 (test)"
+NAME="Fixture Linux"
+VERSION_ID="1.0"
+ID=fixture
+# a comment
+HOME_URL='https://example.org/'

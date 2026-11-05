@@ -1,0 +1,25 @@
+// mbuild.mettle: the project file for sysinfo. `mbuild help` lists its commands.
+//
+// Layout: src/sysinfo.mettle is the public API and src/sysinfo/types.mettle
+// its data. Operating-system code sits in src/sysinfo/os/<platform>/.
+// Tests: tests/<name>_test.mettle, run with `mbuild test` and `mbuild test -r`.
+import "mbuild/api";
+
+fn project() {
+  mb_package("sysinfo", "0.1.0");
+  mb_meta("description", "system information for Mettle: CPU, memory, disks, network, processes, sensors, GPUs and batteries");
+  mb_meta("license", "Apache-2.0");
+  mb_meta("repository", "https://github.com/Lex-Dellimere/Sysinfo");
+  mb_import_root("src");
+  mb_bin("bench", "bench/bench.mettle");
+  mb_bin("sysinfo_demo", "examples/demo.mettle");
+}
+
+fn deps() {
+}
+
+// bench: build the benchmark in release and run it (`mbuild bench`).
+fn cmd_bench(a: MbArgs*) -> int32 {
+  if (mb_mbuild("build -r") != 0) { return 1; }
+  return mb_cmd_run(mb_cmd(mb_out("bench", mb_os(), "release")));
+}

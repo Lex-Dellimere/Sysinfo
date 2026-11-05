@@ -1,0 +1,228 @@
+// The Linux backend's parsers on fixed input: IPv6 text (RFC 5952 section 4
+// examples), rtnetlink messages, nvidia-smi CSV, pci.ids, and the small
+// helpers.
+import "std/io";
+import "std/mem";
+import "sysinfo";
+import "tutil";
+
+fn hexval(c: uint8) -> int32 {
+  if (c >= (uint8)48 && c <= (uint8)57) { return (int32)c - 48; }
+  return (int32)c - 87;
+}
+
+// Parses 32 hex digits into 16 bytes.
+fn bytes16(hex: string, out: uint8*) {
+  for k in 0..16 { out[k] = (uint8)(hexval((uint8)hex[2 * k]) * 16 + hexval((uint8)hex[2 * k + 1])); }
+}
+
+fn v6(hex: string, want: string) {
+  var b: uint8[16];
+  bytes16(hex, &b[0]);
+  var out: uint8[64];
+  var n: int64 = sysinfo_lx_fmt_ipv6(&b[0], &out[0]);
+  t_eq(want, sysinfo_lx_view(&out[0], n), want);
+}
+
+fn ipv6() {
+  v6("20010db8000000000000000000000001", "2001:db8::1");
+  v6("20010db8000000010001000100010001", "2001:db8:0:1:1:1:1:1");    // 4.2.2: one zero group stays
+  v6("20010000000000010000000000000001", "2001:0:0:1::1");            // 4.2.3: the longer run
+  v6("20010db8000000000001000000000001", "2001:db8::1:0:0:1");        // 4.2.3: first of two equal runs
+  v6("20010db8000000010000000000000001", "2001:db8:0:1::1");
+  v6("00000000000000000000000000000000", "::");
+  v6("00000000000000000000000000000001", "::1");
+  v6("fe800000000000000513ffe908760d5d", "fe80::513:ffe9:876:d5d");
+  v6("20010db8aaaabbbbccccddddeeeeffff", "2001:db8:aaaa:bbbb:cccc:dddd:eeee:ffff");
+  v6("20010db8000000000000000000000000", "2001:db8::");
+  v6("00000000000000000000ffffc0000201", "::ffff:192.0.2.1");           // 5: IPv4-mapped
+  v6("ff020000000000000000000000000001", "ff02::1");
+  v6("00010000000000000000000000000001", "1::1");
+  var b: uint8[4] = [192, 168, 1, 255];
+  var out: uint8[32];
+  var n: int64 = sysinfo_lx_fmt_ipv4(&b[0], &out[0]);
+  t_eq("ipv4", sysinfo_lx_view(&out[0], n), "192.168.1.255");
+}
+
+// Writes one RTM_NEWADDR message at p. Returns its length.
+fn nl_msg(p: uint8*, fam: int32, prefix: int32, index: int32, attr: int32, addr: uint8*, alen: int32) -> int64 {
+  var len: int32 = 16 + 8 + 4 + alen;
+  memset(p, 0, (int64)((len + 3) & ~3));
+  *((uint32*)p) = (uint32)len;
+  *((uint16*)(p + 4)) = (uint16)20;
+  p[16] = (uint8)fam;
+  p[17] = (uint8)prefix;
+  *((uint32*)(p + 20)) = (uint32)index;
+  *((uint16*)(p + 24)) = (uint16)(4 + alen);
+  *((uint16*)(p + 26)) = (uint16)attr;
+  memcpy(p + 28, addr, (int64)alen);
+  return (int64)((len + 3) & ~3);
+}
+
+fn netlink() {
+  var buf: uint8[512];
+  var n: int64 = 0;
+  var a4: uint8[4] = [10, 0, 0, 82];
+  var a6: uint8[16];
+  bytes16("fe800000000000000000000000000001", &a6[0]);
+  var peer: uint8[4] = [10, 9, 9, 9];
+  n = n + nl_msg(&buf[n], 2, 24, 4, 1, &a4[0], 4);
+  n = n + nl_msg(&buf[n], 10, 64, 4, 1, &a6[0], 16);
+  // point-to-point: IFA_ADDRESS is the peer, IFA_LOCAL (sent first here) is ours
+  var m: int64 = n;
+  n = n + nl_msg(&buf[n], 2, 32, 5, 2, &a4[0], 4);
+  // append an IFA_ADDRESS attribute to that message
+  var extra: uint8* = &buf[n];
+  *((uint16*)extra) = (uint16)8;
+  *((uint16*)(extra + 2)) = (uint16)1;
+  memcpy(extra + 4, &peer[0], 4);
+  *((uint32*)&buf[m]) = *((uint32*)&buf[m]) + (uint32)8;
+  n = n + 8;
+  // a family we skip, then a truncated message
+  n = n + nl_msg(&buf[n], 17, 0, 6, 1, &a4[0], 4);
+  var st: SysinfoLxNet;
+  t_int("not done", (int64)sysinfo_lx_nl_parse(&st, &buf[0], n), 0);
+  t_int("three addresses", (int64)st.n_raw, 3);
+  t_int("a0 index", (int64)st.raw[0].index, 4);
+  t_int("a0 family", (int64)st.raw[0].family, 4);
+  t_int("a0 prefix", (int64)st.raw[0].prefix, 24);
+  t_int("a1 family", (int64)st.raw[1].family, 6);
+  t_int("p2p keeps local", (int64)st.raw[2].b[3], 82);
+  // NLMSG_DONE ends the dump
+  var done: uint8[16];
+  memset(&done[0], 0, 16);
+  *((uint32*)&done[0]) = (uint32)16;
+  *((uint16*)&done[4]) = (uint16)3;
+  t_int("done", (int64)sysinfo_lx_nl_parse(&st, &done[0], 16), 1);
+  // a length past the end stops cleanly
+  *((uint32*)&buf[0]) = (uint32)4000;
+  t_int("bad length", (int64)sysinfo_lx_nl_parse(&st, &buf[0], n), 1);
+  if (st.raw != 0) { free(st.raw); }
+  // attaching to interfaces
+  var out: SysinfoNet;
+  var ifs: SysinfoNetIf[2];
+  ifs[0].index = 4;
+  ifs[1].index = 9;
+  out.ifs = &ifs[0];
+  out.n_ifs = 2;
+  var st2: SysinfoLxNet;
+  n = nl_msg(&buf[0], 10, 64, 4, 1, &a6[0], 16);
+  n = n + nl_msg(&buf[n], 2, 24, 4, 1, &a4[0], 4);
+  sysinfo_lx_nl_parse(&st2, &buf[0], n);
+  var pool: SysinfoLxPool;
+  sysinfo_lx_net_attach(&st2, &out, &pool);
+  t_int("if0 addrs", (int64)ifs[0].n_addrs, 2);
+  t_eq("ipv4 first", ifs[0].addrs[0].addr, "10.0.0.82");
+  t_eq("then ipv6", ifs[0].addrs[1].addr, "fe80::1");
+  t_int("if1 none", (int64)ifs[1].n_addrs, 0);
+  sysinfo_lx_pool_free(&pool);
+}
+
+fn nvsmi() {
+  var st: SysinfoLxGpu;
+  var out: SysinfoGpus;
+  var pool: SysinfoLxPool;
+  var text: string = "00000000:01:00.0, NVIDIA GeForce RTX 4070 Laptop GPU, 12, 512, 8188, 45, 25.30, [N/A], 210, 405\n00000000:02:00.0, Second, [Not Supported], 0, 4096, 40, 10.5, 80.00, 300, 400\nbad line\n";
+  sysinfo_lx_gpu_parse_nvsmi(&st, &out, &pool, text);
+  t_int("nv count", (int64)out.n, 2);
+  var g: SysinfoGpu* = &out.list[0];
+  t_eq("nv name", g->name, "NVIDIA GeForce RTX 4070 Laptop GPU");
+  t_eq("nv slot", g->pci_slot, "00000000:01:00.0");
+  t_near("nv util", g->util_pct, 12.0);
+  t_int("nv used", g->mem_used, (int64)512 * 1048576);
+  t_int("nv total", g->mem_total, (int64)8188 * 1048576);
+  t_near("nv temp", g->temp_c, 45.0);
+  t_near("nv power", g->power_w, 25.3);
+  t_near("nv cap n/a", g->power_cap_w, -1.0);
+  t_near("nv clock", g->clock_core_mhz, 210.0);
+  t_near("nv mem clock", g->clock_mem_mhz, 405.0);
+  t_near("not supported", out.list[1].util_pct, -1.0);
+  // a second run updates the same entries instead of adding more
+  sysinfo_lx_gpu_parse_nvsmi(&st, &out, &pool, text);
+  t_int("nv count again", (int64)out.n, 2);
+}
+
+fn pciids() {
+  var text: string = "# c\n1002  AMD\n\t73bf  Navi\n\t\t1002 0e3a  Sub\n\t1234  Other\n8086  Intel\n\t46a6  Iris\nC 03  Display\n\t00  VGA\n";
+  var v: string;
+  var d: string;
+  sysinfo_lx_pci_names(text, 4098, 29631, &v, &d);
+  t_eq("pci vendor", v, "AMD");
+  t_eq("pci device", d, "Navi");
+  sysinfo_lx_pci_names(text, 32902, 18086, &v, &d);
+  t_eq("pci intel", d, "Iris");
+  sysinfo_lx_pci_names(text, 4098, 4660 + 1, &v, &d);
+  t_eq("pci unknown device", d, "");
+  sysinfo_lx_pci_names(text, 3, 0, &v, &d);
+  t_eq("pci unknown vendor", v, "");
+}
+
+fn helpers() {
+  t_ok("nat 2 < 10", sysinfo_lx_natcmp("hwmon2", "hwmon10") < 0);
+  t_ok("nat equal", sysinfo_lx_natcmp("a1", "a1") == 0);
+  t_ok("nat prefix", sysinfo_lx_natcmp("card", "card0") < 0);
+  t_ok("nat letters", sysinfo_lx_natcmp("BAT0", "AC") > 0);
+  var pool: SysinfoLxPool;
+  t_eq("unescape", sysinfo_lx_unescape(&pool, "/mnt/a\\040b\\011c\\134d"), "/mnt/a b\tc\\d");
+  t_eq("unescape bad", sysinfo_lx_unescape(&pool, "x\\09"), "x\\09");
+  t_eq("unescape end", sysinfo_lx_unescape(&pool, "x\\"), "x\\");
+  sysinfo_lx_pool_free(&pool);
+  t_ok("ro", sysinfo_lx_opts_ro("rw,ro"));
+  t_ok("ro first", sysinfo_lx_opts_ro("ro,noatime"));
+  t_ok("not ro", !sysinfo_lx_opts_ro("rw,errors=remount-ro"));
+  t_eq("osrel quoted", sysinfo_lx_osrel_value("A=1\nNAME=\"Deb ian\"\n", "NAME"), "Deb ian");
+  t_eq("osrel single", sysinfo_lx_osrel_value("NAME='x'", "NAME"), "x");
+  t_eq("osrel plain", sysinfo_lx_osrel_value("ID=arch\n", "ID"), "arch");
+  t_eq("osrel prefix", sysinfo_lx_osrel_value("ID_LIKE=x\nID=y\n", "ID"), "y");
+  t_eq("osrel missing", sysinfo_lx_osrel_value("A=1", "NAME"), "");
+  var kind: int32 = 0;
+  var scale: float64 = 0.0;
+  var idx: int32 = 0;
+  var pre: int32 = 0;
+  t_ok("hwmon temp", sysinfo_lx_hwmon_input("temp12_input", &kind, &scale, &idx, &pre) && idx == 12 && kind == SYSINFO_SENSOR_TEMP);
+  t_ok("hwmon avg", sysinfo_lx_hwmon_input("power1_average", &kind, &scale, &idx, &pre) && kind == SYSINFO_SENSOR_POWER);
+  t_ok("hwmon label", !sysinfo_lx_hwmon_input("temp1_label", &kind, &scale, &idx, &pre));
+  t_ok("hwmon pwm", !sysinfo_lx_hwmon_input("pwm1", &kind, &scale, &idx, &pre));
+  t_ok("hwmon no index", !sysinfo_lx_hwmon_input("temp_input", &kind, &scale, &idx, &pre));
+  t_ok("hwmon temp avg", !sysinfo_lx_hwmon_input("temp1_average", &kind, &scale, &idx, &pre));
+  t_int("bat full", (int64)sysinfo_lx_bat_status("Full"), (int64)SYSINFO_BAT_FULL);
+  t_int("bat other", (int64)sysinfo_lx_bat_status("Weird"), (int64)SYSINFO_BAT_UNKNOWN);
+  var cmd: uint8[16] = [97, 0, 98, 0, 0];
+  var cn: int64 = sysinfo_lx_cmdline(&cmd[0], 5);
+  t_eq("cmdline", sysinfo_lx_view(&cmd[0], cn), "a b");
+  t_ok("contains", sysinfo_contains_nocase("Firefox-ESR", "fox-e"));
+  t_ok("contains empty", sysinfo_contains_nocase("x", ""));
+  t_ok("not contains", !sysinfo_contains_nocase("ab", "abc"));
+  t_eq("strerror", sysinfo_strerror(SYSINFO_E_UNSUPPORTED), "not supported on this platform");
+  t_eq("strerror unknown", sysinfo_strerror(99), "unknown error");
+  // the pid stat line with a nasty name
+  var p: SysinfoProc;
+  var name: string;
+  var ticks: int64 = 0;
+  t_ok("stat parses", sysinfo_lx_parse_pid_stat("9 (a) b) c) T 3 0 0 0 0 0 0 0 0 0 7 8 0 0 25 5 3 0 99 4096 2 0", &p, &name, &ticks, 4096));
+  t_eq("stat name", name, "a) b) c");
+  t_ok("stat state", p.state == (uint8)84);
+  t_int("stat ppid", (int64)p.ppid, 3);
+  t_int("stat ticks", ticks, 15);
+  t_int("stat nice", (int64)p.nice, 5);
+  t_int("stat start", p.start_ticks, 99);
+  t_int("stat rss", p.rss, 8192);
+  t_ok("stat junk", !sysinfo_lx_parse_pid_stat("no parens here", &p, &name, &ticks, 4096));
+  t_ok("stat empty after", !sysinfo_lx_parse_pid_stat("1 (x)", &p, &name, &ticks, 4096));
+  var u: SysinfoNet;
+  sysinfo_lx_parse_sockstat(&u, "TCP: inuse 7 orphan 2 tw 3\nUDP: inuse 9\n");
+  t_int("sock tcp", u.tcp, 7);
+  t_int("sock tw", u.tcp_time_wait, 3);
+  t_int("sock udp", u.udp, 9);
+  t_int("signal bad pid", (int64)sysinfo_signal(0, 15), (int64)SYSINFO_E_INVALID);
+  t_int("signal none", (int64)sysinfo_signal(2147483647, 0), (int64)SYSINFO_E_NOTFOUND);
+}
+
+fn main() -> int32 {
+  ipv6();
+  netlink();
+  nvsmi();
+  pciids();
+  helpers();
+  return t_done("parse");
+}

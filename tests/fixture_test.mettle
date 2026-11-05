@@ -1,0 +1,357 @@
+// Every section read from the fake tree in tests/fixtures/linux, with the
+// exact values tools/make_fixtures.py wrote.
+import "std/io";
+import "sysinfo";
+import "tutil";
+
+const ROOT: string = "tests/fixtures/linux";
+const KB: int64 = 1024;
+
+fn system(s: Sysinfo*) {
+  var y: SysinfoSystem* = &s->system;
+  t_int("sys status", (int64)y->status, 0);
+  t_eq("hostname", y->hostname, "fixture-host");
+  t_eq("os name", y->os_name, "Fixture Linux");
+  t_eq("os version", y->os_version, "1.0");
+  t_eq("os id", y->os_id, "fixture");
+  t_eq("os pretty", y->os_pretty, "Fixture Linux 1.0 (test)");
+  t_eq("kernel name", y->kernel_name, "Linux");
+  t_eq("kernel", y->kernel_version, "6.1.0-fixture");
+  t_eq("arch", y->arch, "x86_64");
+  t_near("uptime", y->uptime_s, 12345.67);
+  t_int("boot", y->boot_time, 1700000000);
+  t_near("load1", y->load1, 0.5);
+  t_near("load5", y->load5, 1.0);
+  t_near("load15", y->load15, 1.5);
+  t_int("running", (int64)y->procs_running, 2);
+  t_int("tasks", (int64)y->procs_total, 345);
+  t_int("users", (int64)y->users, 2);
+}
+
+fn cpu(s: Sysinfo*) {
+  var c: SysinfoCpu* = &s->cpu;
+  t_int("cpu status", (int64)c->status, 0);
+  t_eq("model", c->model, "Fixture CPU 3000 @ 3.00GHz");
+  t_eq("vendor", c->vendor, "GenuineIntel");
+  t_int("logical", (int64)c->logical, 4);
+  t_int("physical", (int64)c->physical, 2);
+  t_int("packages", (int64)c->packages, 1);
+  t_int("ctxt", c->ctx_switches, 987654);
+  t_int("intr", c->interrupts, 123456);
+  t_near("first busy is 0", c->total.busy, 0.0);
+  t_near("pkg temp", c->pkg_temp_c, 55.0);
+  t_near("crit", c->temp_crit_c, 100.0);
+  t_int("core0 cpu", (int64)c->cores[0].cpu, 0);
+  t_int("core3 cpu", (int64)c->cores[3].cpu, 3);
+  t_int("core2 core id", (int64)c->cores[2].core_id, 0);
+  t_int("core3 core id", (int64)c->cores[3].core_id, 1);
+  t_int("core1 pkg", (int64)c->cores[1].package_id, 0);
+  t_near("freq0", c->cores[0].freq_mhz, 2400.0);
+  t_near("freq2", c->cores[2].freq_mhz, 2600.0);
+  t_near("freq3 from cpuinfo", c->cores[3].freq_mhz, 3100.5);
+  t_near("min0", c->cores[0].freq_min_mhz, 800.0);
+  t_near("max0", c->cores[0].freq_max_mhz, 4200.0);
+  t_near("max3 unknown", c->cores[3].freq_max_mhz, -1.0);
+  t_near("temp core0", c->cores[0].temp_c, 50.0);
+  t_near("temp core1", c->cores[1].temp_c, 52.0);
+  t_near("temp cpu2 (core 0)", c->cores[2].temp_c, 50.0);
+  t_near("temp cpu3 (core 1)", c->cores[3].temp_c, 52.0);
+}
+
+fn mem(s: Sysinfo*) {
+  var m: SysinfoMem* = &s->mem;
+  t_int("mem status", (int64)m->status, 0);
+  t_int("total", m->total, (int64)16000000 * KB);
+  t_int("free", m->free, (int64)2000000 * KB);
+  t_int("available", m->available, (int64)8000000 * KB);
+  t_int("used", m->used, (int64)8000000 * KB);
+  t_int("buffers", m->buffers, (int64)500000 * KB);
+  t_int("cached", m->cached, (int64)4200000 * KB);
+  t_int("shared", m->shared, (int64)300000 * KB);
+  t_near("used pct", m->used_pct, 50.0);
+  t_int("swap total", m->swap_total, (int64)4000000 * KB);
+  t_int("swap used", m->swap_used, (int64)1000000 * KB);
+  t_int("swap free", m->swap_free, (int64)3000000 * KB);
+  t_near("swap pct", m->swap_used_pct, 25.0);
+  t_near("swap in first", m->swap_in_s, 0.0);
+}
+
+fn disk(s: Sysinfo*) {
+  var d: SysinfoDisk* = &s->disk;
+  t_int("disk status", (int64)d->status, 0);
+  t_int("n fs", (int64)d->n_fs, 3);
+  t_eq("fs0 dev", d->fs[0].device, "/dev/sda1");
+  t_eq("fs0 mount", d->fs[0].mount, "/");
+  t_eq("fs0 type", d->fs[0].fstype, "ext4");
+  t_eq("fs0 opts", d->fs[0].options, "rw,relatime");
+  t_ok("fs0 rw", !d->fs[0].read_only);
+  t_int("fs0 size unknown", d->fs[0].total, -1);
+  t_eq("fs1 escaped mount", d->fs[1].mount, "/mnt/my disk");
+  t_ok("fs1 ro", d->fs[1].read_only);
+  t_eq("fs2 zfs", d->fs[2].fstype, "zfs");
+  t_int("n dev", (int64)d->n_dev, 2);
+  t_eq("dev0", d->dev[0].name, "sda");
+  t_ok("dev0 whole", !d->dev[0].partition);
+  t_eq("dev1", d->dev[1].name, "sda1");
+  t_ok("dev1 part", d->dev[1].partition);
+  t_int("reads", d->dev[0].reads, 1000);
+  t_int("writes", d->dev[0].writes, 2000);
+  t_int("read bytes", d->dev[0].read_bytes, 20000 * 512);
+  t_int("write bytes", d->dev[0].write_bytes, 40000 * 512);
+}
+
+fn net(s: Sysinfo*) {
+  var n: SysinfoNet* = &s->net;
+  t_int("net status", (int64)n->status, 0);
+  t_int("n ifs", (int64)n->n_ifs, 2);
+  var lo: SysinfoNetIf* = &n->ifs[0];
+  var e: SysinfoNetIf* = &n->ifs[1];
+  t_eq("lo", lo->name, "lo");
+  t_eq("lo mac empty", lo->mac, "");
+  t_ok("lo loopback", lo->loopback);
+  t_ok("lo running", lo->running);
+  t_int("lo speed", lo->speed_mbps, -1);
+  t_int("lo mtu", (int64)lo->mtu, 65536);
+  t_eq("eth0", e->name, "eth0");
+  t_eq("eth0 mac", e->mac, "00:11:22:33:44:55");
+  t_int("eth0 index", (int64)e->index, 2);
+  t_ok("eth0 up", e->up);
+  t_ok("eth0 running", e->running);
+  t_ok("eth0 not lo", !e->loopback);
+  t_int("eth0 speed", e->speed_mbps, 1000);
+  t_int("rx bytes", e->rx_bytes, 1000000);
+  t_int("rx packets", e->rx_packets, 2000);
+  t_int("rx errors", e->rx_errors, 1);
+  t_int("rx drops", e->rx_drops, 2);
+  t_int("tx bytes", e->tx_bytes, 500000);
+  t_int("tx packets", e->tx_packets, 1500);
+  t_int("tx errors", e->tx_errors, 3);
+  t_int("tx drops", e->tx_drops, 4);
+  t_int("no netlink in a fixture", (int64)e->n_addrs, 0);
+  t_int("tcp", n->tcp, 10);
+  t_int("tcp6", n->tcp6, 3);
+  t_int("udp", n->udp, 4);
+  t_int("udp6", n->udp6, 2);
+  t_int("tw", n->tcp_time_wait, 5);
+  t_int("orphan", n->tcp_orphan, 1);
+}
+
+fn procs(s: Sysinfo*) {
+  var p: SysinfoProcs* = &s->procs;
+  t_int("proc status", (int64)p->status, 0);
+  t_int("n procs", (int64)p->n, 6);
+  t_int("pid order", (int64)p->list[0].pid, 1);
+  t_int("pid order 5", (int64)p->list[5].pid, 45);
+  t_int("threads", (int64)p->threads, 10);
+  t_int("running", (int64)p->running, 1);
+  t_int("sleeping", (int64)p->sleeping, 4);
+  t_int("zombies", (int64)p->zombies, 1);
+  var b: SysinfoProc* = sysinfo_proc_find(p, 42);
+  t_ok("find 42", b != 0);
+  if (b == 0) { return; }
+  t_eq("name", b->name, "bash");
+  t_eq("cmdline", b->cmdline, "-bash");
+  t_eq("exe", b->exe, "/usr/bin/bash");
+  t_ok("state", b->state == (uint8)83);
+  t_int("ppid", (int64)b->ppid, 1);
+  t_int("uid", (int64)b->uid, 1000);
+  t_eq("user", b->user, "alice");
+  t_eq("group", b->group, "alice");
+  t_int("prio", (int64)b->priority, 20);
+  t_int("nice", (int64)b->nice, 0);
+  t_int("start", b->start_time, 1700000050);
+  t_near("utime", b->utime_s, 1.5);
+  t_near("stime", b->stime_s, 0.5);
+  t_int("rss", b->rss, 500 * 4096);
+  t_int("vms", b->vms, 10000000);
+  t_int("shared", b->shared, 250 * 4096);
+  t_near("mem pct", b->mem_pct, 2048000.0 * 100.0 / 16384000000.0);
+  t_int("io read", b->io_read_bytes, 4096);
+  t_int("io write", b->io_write_bytes, 8192);
+  t_near("io rate first", b->io_read_bps, 0.0);
+  t_int("files", (int64)b->open_files, 3);
+  var w: SysinfoProc* = sysinfo_proc_find(p, 43);
+  t_eq("weird name", w->name, "my (weird) app");
+  t_eq("weird cmdline", w->cmdline, "/opt/app/bin/my-weird-app --flag x");
+  t_int("weird nice", (int64)w->nice, -5);
+  t_int("weird threads", (int64)w->threads, 4);
+  t_int("weird io unknown", w->io_read_bytes, -1);
+  t_eq("long name", sysinfo_proc_find(p, 45)->name, "averyveryverylongname");
+  t_eq("uid without a name", sysinfo_proc_find(p, 45)->user, "1001");
+  t_eq("kthread", sysinfo_proc_find(p, 7)->name, "kworker/0:1-events");
+  t_eq("kthread cmdline", sysinfo_proc_find(p, 7)->cmdline, "");
+  t_eq("root", sysinfo_proc_find(p, 1)->user, "root");
+  t_ok("missing pid", sysinfo_proc_find(p, 2) == 0);
+  // the tree
+  t_int("parent of 7 missing", (int64)sysinfo_proc_find(p, 7)->parent, -1);
+  var kids: int32[8];
+  var nk: int32 = sysinfo_proc_children(p, 42, &kids[0], 8);
+  t_int("children of 42", (int64)nk, 2);
+  t_int("child 0", (int64)p->list[kids[0]].pid, 43);
+  t_int("child 1", (int64)p->list[kids[1]].pid, 44);
+  nk = sysinfo_proc_children(p, 1, &kids[0], 8);
+  t_int("children of 1", (int64)nk, 2);
+  t_int("child of 1 first", (int64)p->list[kids[0]].pid, 42);
+  nk = sysinfo_proc_descendants(p, 1, &kids[0], 8);
+  t_int("descendants of 1", (int64)nk, 4);
+  t_int("desc 0", (int64)p->list[kids[0]].pid, 42);
+  t_int("desc 1", (int64)p->list[kids[1]].pid, 43);
+  t_int("desc 2", (int64)p->list[kids[2]].pid, 44);
+  t_int("desc 3", (int64)p->list[kids[3]].pid, 45);
+  // filter and sort
+  var f: SysinfoProcFilter;
+  sysinfo_proc_filter_init(&f);
+  f.uid = 1000;
+  var idx: int32[8];
+  t_int("filter uid", (int64)sysinfo_proc_filter(p, &f, &idx[0], 8), 3);
+  sysinfo_proc_filter_init(&f);
+  f.text = "WEIRD";
+  t_int("filter text", (int64)sysinfo_proc_filter(p, &f, &idx[0], 8), 1);
+  t_int("filter text pid", (int64)p->list[idx[0]].pid, 43);
+  sysinfo_proc_filter_init(&f);
+  f.state = (uint8)90;
+  t_int("filter zombie", (int64)sysinfo_proc_filter(p, &f, &idx[0], 8), 1);
+  for i in 0..6 { idx[i] = i; }
+  t_int("sort ok", (int64)sysinfo_proc_sort(p, &idx[0], 6, SYSINFO_SORT_MEM, true), 0);
+  t_int("sort mem 0", (int64)p->list[idx[0]].pid, 43);
+  t_int("sort mem 1", (int64)p->list[idx[1]].pid, 1);
+  t_int("sort mem 2", (int64)p->list[idx[2]].pid, 42);
+  t_int("sort tie keeps pid order", (int64)p->list[idx[4]].pid, 7);
+  t_int("sort tie 2", (int64)p->list[idx[5]].pid, 44);
+  sysinfo_proc_sort(p, &idx[0], 6, SYSINFO_SORT_NAME, false);
+  t_int("sort name 0", (int64)p->list[idx[0]].pid, 45);
+  t_int("sort name 1", (int64)p->list[idx[1]].pid, 42);
+  t_int("sort bad index", (int64)sysinfo_proc_sort(p, &kids[0], 1, 0, false), 0);
+  idx[0] = 99;
+  t_int("sort rejects junk", (int64)sysinfo_proc_sort(p, &idx[0], 2, 0, false), (int64)SYSINFO_E_INVALID);
+}
+
+fn sensors(s: Sysinfo*) {
+  var n: SysinfoSensors* = &s->sensors;
+  t_int("n sensors", (int64)n->n, 9);
+  var l: SysinfoSensor* = n->list;
+  t_eq("s0 chip", l[0].chip, "coretemp");
+  t_eq("s0 label", l[0].label, "Package id 0");
+  t_near("s0 value", l[0].value, 55.0);
+  t_near("s0 crit", l[0].crit, 100.0);
+  t_near("s0 max", l[0].max, 90.0);
+  t_near("s0 min unknown", l[0].min, SYSINFO_NA_TEMP);
+  t_eq("s3 chip", l[3].chip, "nvme");
+  t_eq("s3 label", l[3].label, "Composite");
+  t_near("s3 value", l[3].value, 38.85);
+  t_near("s3 min", l[3].min, -273.15);
+  t_eq("fan chip", l[4].chip, "it8792");
+  t_int("fan kind", (int64)l[4].kind, (int64)SYSINFO_SENSOR_FAN);
+  t_eq("fan label", l[4].label, "fan1");
+  t_near("fan rpm", l[4].value, 1200.0);
+  t_near("fan min", l[4].min, 300.0);
+  t_int("volt kind", (int64)l[5].kind, (int64)SYSINFO_SENSOR_VOLT);
+  t_eq("volt label", l[5].label, "Vcore");
+  t_near("volt", l[5].value, 1.2);
+  t_int("power kind", (int64)l[6].kind, (int64)SYSINFO_SENSOR_POWER);
+  t_near("power", l[6].value, 15.0);
+  t_near("power cap as max", l[6].max, 65.0);
+  t_int("current kind", (int64)l[7].kind, (int64)SYSINFO_SENSOR_CURRENT);
+  t_near("current", l[7].value, 1.5);
+  t_eq("hwmon10 last", l[8].chip, "acpitz");
+  t_near("acpitz", l[8].value, 27.8);
+}
+
+fn gpus(s: Sysinfo*) {
+  var g: SysinfoGpus* = &s->gpus;
+  t_int("n gpus", (int64)g->n, 3);
+  var a: SysinfoGpu* = &g->list[0];
+  t_int("amd vendor", (int64)a->vendor, (int64)SYSINFO_GPU_AMD);
+  t_eq("amd vendor name", a->vendor_name, "Fixture AMD");
+  t_eq("amd name", a->name, "Fixture Radeon 6800");
+  t_eq("amd driver", a->driver, "amdgpu");
+  t_eq("amd slot", a->pci_slot, "0000:03:00.0");
+  t_near("amd util", a->util_pct, 37.0);
+  t_int("amd vram used", a->mem_used, 1073741824);
+  t_int("amd vram total", a->mem_total, 8589934592);
+  t_near("amd temp", a->temp_c, 61.0);
+  t_near("amd power", a->power_w, 120.0);
+  t_near("amd cap", a->power_cap_w, 200.0);
+  t_near("amd sclk", a->clock_core_mhz, 2100.0);
+  t_near("amd mclk", a->clock_mem_mhz, 1000.0);
+  var i: SysinfoGpu* = &g->list[1];
+  t_int("intel vendor", (int64)i->vendor, (int64)SYSINFO_GPU_INTEL);
+  t_eq("intel name", i->name, "Fixture Iris Xe");
+  t_eq("intel driver", i->driver, "i915");
+  t_near("intel clock", i->clock_core_mhz, 1300.0);
+  t_near("intel temp", i->temp_c, 45.0);
+  t_near("intel util unknown", i->util_pct, -1.0);
+  t_near("intel power needs two samples", i->power_w, -1.0);
+  var v: SysinfoGpu* = &g->list[2];
+  t_int("nv vendor", (int64)v->vendor, (int64)SYSINFO_GPU_NVIDIA);
+  t_eq("nv name", v->name, "NVIDIA Fixture GPU");
+  t_eq("nv slot", v->pci_slot, "0000:01:00.0");
+  t_near("nv temp unknown", v->temp_c, SYSINFO_NA_TEMP);
+}
+
+fn power(s: Sysinfo*) {
+  var p: SysinfoPower* = &s->power;
+  t_int("ac", (int64)p->ac_online, 0);
+  t_int("n bat", (int64)p->n, 2);
+  var b: SysinfoBattery* = &p->list[0];
+  t_eq("bat0", b->name, "BAT0");
+  t_ok("present", b->present);
+  t_int("status", (int64)b->status, (int64)SYSINFO_BAT_DISCHARGING);
+  t_near("capacity", b->capacity_pct, 80.0);
+  t_near("rate", b->rate_w, 10.0);
+  t_near("volts", b->voltage_v, 12.0);
+  t_near("energy", b->energy_wh, 40.0);
+  t_near("full", b->energy_full_wh, 50.0);
+  t_near("design", b->energy_design_wh, 60.0);
+  t_near("health", b->health_pct, 50.0 * 100.0 / 60.0);
+  t_near("to empty", b->time_to_empty_s, 14400.0);
+  t_near("to full", b->time_to_full_s, -1.0);
+  t_int("cycles", (int64)b->cycles, 123);
+  t_eq("tech", b->technology, "Li-ion");
+  t_eq("model", b->model, "Fixture Pack");
+  t_eq("maker", b->manufacturer, "Fixture Cells");
+  var c: SysinfoBattery* = &p->list[1];
+  t_eq("bat1", c->name, "BAT1");
+  t_int("charging", (int64)c->status, (int64)SYSINFO_BAT_CHARGING);
+  t_near("charge energy", c->energy_wh, 22.0);
+  t_near("charge full", c->energy_full_wh, 44.0);
+  t_near("charge rate", c->rate_w, 16.5);
+  t_near("capacity from energy", c->capacity_pct, 50.0);
+  t_near("health 2", c->health_pct, 80.0);
+  t_near("to full 2", c->time_to_full_s, 4800.0);
+  t_int("cycles unknown", (int64)c->cycles, -1);
+}
+
+fn main() -> int32 {
+  var s: Sysinfo;
+  var what: uint32 = (uint32)(SYSINFO_ALL | SYSINFO_PROC_IO | SYSINFO_PROC_FILES);
+  var r: int32 = sysinfo_open_at(&s, what, ROOT);
+  t_int("open", (int64)r, 0);
+  system(&s);
+  cpu(&s);
+  mem(&s);
+  disk(&s);
+  net(&s);
+  procs(&s);
+  sensors(&s);
+  gpus(&s);
+  power(&s);
+  // a second refresh of the same tree keeps the same answers and gives
+  // zero rates, since nothing changed
+  t_int("refresh", (int64)sysinfo_refresh(&s, what), 0);
+  t_near("busy still 0", s.cpu.total.busy, 0.0);
+  t_near("rx rate 0", s.net.ifs[1].rx_bps, 0.0);
+  t_eq("strings live after refresh", sysinfo_proc_find(&s.procs, 43)->cmdline, "/opt/app/bin/my-weird-app --flag x");
+  procs(&s);
+  mem(&s);
+  sysinfo_close(&s);
+  sysinfo_close(&s);
+  t_int("refresh after close", (int64)sysinfo_refresh(&s, what), (int64)SYSINFO_E_NOTOPEN);
+  // a root with nothing in it: every section reports, nothing crashes
+  r = sysinfo_open_at(&s, what, "tests/fixtures/none");
+  t_ok("empty root reports an error", r != 0);
+  t_int("empty cpu", (int64)s.cpu.logical, 0);
+  t_int("empty procs", (int64)s.procs.n, 0);
+  sysinfo_close(&s);
+  return t_done("fixture");
+}

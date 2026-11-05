@@ -1,0 +1,10 @@
+# fixture excerpt in pci.ids format
+1002  Fixture AMD
+	73bf  Fixture Radeon 6800
+		1002 0e3a  Fixture Subsystem
+8086  Fixture Intel
+	46a6  Fixture Iris Xe
+10de  Fixture NVIDIA
+
+# classes
+C 03  Display controller

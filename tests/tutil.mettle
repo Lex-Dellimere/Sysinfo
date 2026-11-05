@@ -1,0 +1,44 @@
+// Shared helpers for the test programs.
+import "std/io";
+
+var g_checks: int64 = 0;
+var g_fails: int64 = 0;
+
+export fn t_ok(name: string, cond: bool) {
+  g_checks = g_checks + 1;
+  if (!cond) {
+    g_fails = g_fails + 1;
+    if (g_fails <= 200) { println("FAIL {name}"); }
+  }
+}
+
+export fn t_eq(name: string, got: string, want: string) {
+  var same: bool = got == want;
+  t_ok(name, same);
+  if (!same && g_fails <= 200) {
+    println("  got:  [{got}]");
+    println("  want: [{want}]");
+  }
+}
+
+export fn t_int(name: string, got: int64, want: int64) {
+  t_ok(name, got == want);
+  if (got != want && g_fails <= 200) { println("  got {got}, want {want}"); }
+}
+
+// Floats within one part in a million (or 1e-9 near zero).
+export fn t_near(name: string, got: float64, want: float64) {
+  var d: float64 = got - want;
+  if (d < 0.0) { d = -d; }
+  var tol: float64 = want * 0.000001;
+  if (tol < 0.0) { tol = -tol; }
+  if (tol < 0.000000001) { tol = 0.000000001; }
+  t_ok(name, d <= tol);
+  if (d > tol && g_fails <= 200) { println("  got {got}, want {want}"); }
+}
+
+export fn t_done(what: string) -> int32 {
+  println("{what}: {g_checks - g_fails} of {g_checks} checks passed");
+  if (g_fails > 0) { return 1; }
+  return 0;
+}
