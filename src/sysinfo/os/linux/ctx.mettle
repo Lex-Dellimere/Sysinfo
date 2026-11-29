@@ -1,5 +1,4 @@
-// State every Linux collector shares: the root prefix, scratch buffers, and
-// facts read once (clock tick, page size, boot time, CPU count, memory size).
+// State shared by the Linux collectors: root prefix, buffers and facts read once.
 import "std/mem";
 import "util.mettle";
 
@@ -15,7 +14,6 @@ export struct SysinfoLxCtx {
   mem_total: int64;        // bytes
 }
 
-// Reads the auxiliary vector for the page size and clock tick.
 fn sysinfo_lx_ctx_auxv(c: SysinfoLxCtx*) {
   var p: SysinfoLxPath;
   sysinfo_lx_path_at(&p, c->root, "/proc/self/auxv");
@@ -30,7 +28,6 @@ fn sysinfo_lx_ctx_auxv(c: SysinfoLxCtx*) {
   }
 }
 
-// Boot time and CPU count from the text of /proc/stat.
 export fn sysinfo_lx_ctx_parse_stat(c: SysinfoLxCtx*, text: string) {
   var s: SysinfoLxScan = sysinfo_lx_scan_str(text);
   var n: int32 = 0;
@@ -46,7 +43,7 @@ export fn sysinfo_lx_ctx_parse_stat(c: SysinfoLxCtx*, text: string) {
   if (n > 0) { c->ncpu = n; }
 }
 
-// The value in kB of a "Key:   123 kB" line of /proc/meminfo, in bytes, or -1.
+// Value of a "Key: 123 kB" line in bytes, or -1.
 export fn sysinfo_lx_meminfo_key(text: string, key: string) -> int64 {
   var s: SysinfoLxScan = sysinfo_lx_scan_str(text);
   while (!sysinfo_lx_end(&s)) {
@@ -93,7 +90,6 @@ export fn sysinfo_lx_ctx_free(c: SysinfoLxCtx*) {
   sysinfo_lx_buf_free(&c->buf2);
 }
 
-// A path under the root.
 export fn sysinfo_lx_ctx_path(c: SysinfoLxCtx*, p: SysinfoLxPath*, rest: string) -> string {
   sysinfo_lx_path_at(p, c->root, rest);
   return sysinfo_lx_path_str(p);

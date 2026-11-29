@@ -1,8 +1,4 @@
-// mbuild.mettle: the project file for sysinfo. `mbuild help` lists its commands.
-//
-// Layout: src/sysinfo.mettle is the public API and src/sysinfo/types.mettle
-// its data. Operating-system code sits in src/sysinfo/os/<platform>/.
-// Tests: tests/<name>_test.mettle, run with `mbuild test` and `mbuild test -r`.
+// Project file for sysinfo.
 import "mbuild/api";
 
 fn project() {

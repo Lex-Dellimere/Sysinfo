@@ -1,7 +1,4 @@
-// Network: counters from /proc/net/dev, link details from
-// /sys/class/net/<if>/ (address, mtu, flags, operstate, speed), addresses
-// from an rtnetlink RTM_GETADDR dump (rtnetlink(7)), and socket counts from
-// /proc/net/sockstat and sockstat6. IPv6 text follows RFC 5952.
+// Network: /proc/net/dev counters, sysfs link details, netlink addresses and socket counts.
 import "std/mem";
 import "std/time";
 import "std/linux_sys";
@@ -16,7 +13,6 @@ struct SysinfoLxIfPrev {
   v: int64[8];              // rx bytes packets errs drops, tx the same
 }
 
-// One address from netlink.
 struct SysinfoLxRawAddr {
   index: int32;
   family: int32;            // 4 or 6
@@ -45,15 +41,13 @@ export struct SysinfoLxNet {
   prev_ns: int64;
 }
 
-// ---- address text ----------------------------------------------------------
-
 fn sysinfo_lx_put(out: uint8*, n: int64, s: string) -> int64 {
   var k: int64 = n;
   for i in 0..s.length { out[k] = (uint8)s[i]; k = k + 1; }
   return k;
 }
 
-// Dotted-quad text for 4 bytes. Returns the length (at most 15).
+// Returns the length (at most 15).
 export fn sysinfo_lx_fmt_ipv4(b: uint8*, out: uint8*) -> int64 {
   var n: int64 = 0;
   for k in 0..4 {
@@ -63,9 +57,7 @@ export fn sysinfo_lx_fmt_ipv4(b: uint8*, out: uint8*) -> int64 {
   return n;
 }
 
-// RFC 5952 text for 16 bytes: lower-case hex, no leading zeros, the longest
-// run of two or more zero groups (the first when tied) written as "::",
-// and IPv4-mapped addresses as ::ffff:a.b.c.d. Returns the length (<= 45).
+// RFC 5952 text for 16 bytes; returns the length (at most 45).
 export fn sysinfo_lx_fmt_ipv6(b: uint8*, out: uint8*) -> int64 {
   var g: int32[8];
   for k in 0..8 { g[k] = (int32)b[2 * k] * 256 + (int32)b[2 * k + 1]; }
@@ -84,7 +76,6 @@ export fn sysinfo_lx_fmt_ipv6(b: uint8*, out: uint8*) -> int64 {
   }
   if (best_len < 2) { best = -1; }
   var n: int64 = 0;
-  // ::ffff:a.b.c.d
   if (best == 0 && best_len == 5 && g[5] == 65535) {
     n = sysinfo_lx_put(out, 0, "::ffff:");
     return n + sysinfo_lx_fmt_ipv4(b + 12, out + n);
@@ -111,13 +102,11 @@ export fn sysinfo_lx_fmt_ipv6(b: uint8*, out: uint8*) -> int64 {
   return n;
 }
 
-// "aa:bb:..." is kept as the kernel writes it; all-zero (no address) gives "".
+// Keeps the kernel's form; all zeros gives "".
 fn sysinfo_lx_mac_blank(m: string) -> bool {
   for k in 0..m.length { if (m[k] != '0' && m[k] != ':') { return false; } }
   return true;
 }
-
-// ---- netlink ---------------------------------------------------------------
 
 fn sysinfo_lx_u16(p: uint8*) -> int32 { return (int32)*((uint16*)p); }
 fn sysinfo_lx_u32(p: uint8*) -> int64 { return (int64)*((uint32*)p); }
@@ -131,8 +120,7 @@ fn sysinfo_lx_raw_add(st: SysinfoLxNet*) -> SysinfoLxRawAddr* {
   return r;
 }
 
-// Parses one batch of netlink messages from an RTM_GETADDR dump into
-// st->raw. Returns 1 when the dump is over (NLMSG_DONE or an error), else 0.
+// Returns 1 when the dump is over (NLMSG_DONE or an error), else 0.
 export fn sysinfo_lx_nl_parse(st: SysinfoLxNet*, p: uint8*, n: int64) -> int32 {
   var off: int64 = 0;
   while (off + 16 <= n) {
@@ -201,9 +189,6 @@ fn sysinfo_lx_nl_dump(st: SysinfoLxNet*, c: SysinfoLxCtx*) {
   }
 }
 
-// ---- /proc/net -------------------------------------------------------------
-
-// Socket counts from /proc/net/sockstat (or sockstat6) text.
 export fn sysinfo_lx_parse_sockstat(out: SysinfoNet*, text: string) {
   var s: SysinfoLxScan = sysinfo_lx_scan_str(text);
   while (!sysinfo_lx_end(&s)) {
@@ -238,7 +223,6 @@ fn sysinfo_lx_if_slot(st: SysinfoLxNet*, out: SysinfoNet*, i: int32) -> SysinfoN
   return &out->ifs[i];
 }
 
-// Reads the sysfs details of one interface.
 fn sysinfo_lx_if_sysfs(c: SysinfoLxCtx*, pool: SysinfoLxPool*, f: SysinfoNetIf*) {
   var p: SysinfoLxPath;
   sysinfo_lx_path_at(&p, c->root, "/sys/class/net/");
@@ -281,7 +265,6 @@ fn sysinfo_lx_if_prev(st: SysinfoLxNet*, key: uint64, hint: int32) -> SysinfoLxI
   return (SysinfoLxIfPrev*)0;
 }
 
-// Parses /proc/net/dev text into out->ifs, with rates against the last call.
 export fn sysinfo_lx_net_parse_dev(st: SysinfoLxNet*, c: SysinfoLxCtx*, out: SysinfoNet*, pool: SysinfoLxPool*, text: string, secs: float64) {
   var s: SysinfoLxScan = sysinfo_lx_scan_str(text);
   sysinfo_lx_next_line(&s);
@@ -339,7 +322,6 @@ export fn sysinfo_lx_net_parse_dev(st: SysinfoLxNet*, c: SysinfoLxCtx*, out: Sys
   st->n_prev = n;
 }
 
-// Hands the raw netlink addresses to their interfaces, as text.
 export fn sysinfo_lx_net_attach(st: SysinfoLxNet*, out: SysinfoNet*, pool: SysinfoLxPool*) {
   var cap: int32 = st->addr_cap;
   st->addrs = (SysinfoAddr*)sysinfo_lx_grow((uint8*)st->addrs, &cap, st->n_raw + 1, sizeof(SysinfoAddr));
@@ -351,7 +333,6 @@ export fn sysinfo_lx_net_attach(st: SysinfoLxNet*, out: SysinfoNet*, pool: Sysin
     f->addrs = &st->addrs[used];
     f->n_addrs = 0;
     if (f->index < 0) { continue; }
-    // IPv4 first, then IPv6, each in kernel order
     for fam in 0..2 {
       for k in 0..st->n_raw {
         var r: SysinfoLxRawAddr* = &st->raw[k];

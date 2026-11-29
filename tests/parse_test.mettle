@@ -1,6 +1,4 @@
-// The Linux backend's parsers on fixed input: IPv6 text (RFC 5952 section 4
-// examples), rtnetlink messages, nvidia-smi CSV, pci.ids, and the small
-// helpers.
+// Parsers on fixed input: RFC 5952 IPv6 examples, rtnetlink messages, nvidia-smi CSV, pci.ids.
 import "std/io";
 import "std/mem";
 import "sysinfo";
@@ -11,7 +9,6 @@ fn hexval(c: uint8) -> int32 {
   return (int32)c - 87;
 }
 
-// Parses 32 hex digits into 16 bytes.
 fn bytes16(hex: string, out: uint8*) {
   for k in 0..16 { out[k] = (uint8)(hexval((uint8)hex[2 * k]) * 16 + hexval((uint8)hex[2 * k + 1])); }
 }
@@ -44,7 +41,6 @@ fn ipv6() {
   t_eq("ipv4", sysinfo_lx_view(&out[0], n), "192.168.1.255");
 }
 
-// Writes one RTM_NEWADDR message at p. Returns its length.
 fn nl_msg(p: uint8*, fam: int32, prefix: int32, index: int32, attr: int32, addr: uint8*, alen: int32) -> int64 {
   var len: int32 = 16 + 8 + 4 + alen;
   memset(p, 0, (int64)((len + 3) & ~3));
@@ -71,14 +67,12 @@ fn netlink() {
   // point-to-point: IFA_ADDRESS is the peer, IFA_LOCAL (sent first here) is ours
   var m: int64 = n;
   n = n + nl_msg(&buf[n], 2, 32, 5, 2, &a4[0], 4);
-  // append an IFA_ADDRESS attribute to that message
   var extra: uint8* = &buf[n];
   *((uint16*)extra) = (uint16)8;
   *((uint16*)(extra + 2)) = (uint16)1;
   memcpy(extra + 4, &peer[0], 4);
   *((uint32*)&buf[m]) = *((uint32*)&buf[m]) + (uint32)8;
   n = n + 8;
-  // a family we skip, then a truncated message
   n = n + nl_msg(&buf[n], 17, 0, 6, 1, &a4[0], 4);
   var st: SysinfoLxNet;
   t_int("not done", (int64)sysinfo_lx_nl_parse(&st, &buf[0], n), 0);
@@ -88,17 +82,14 @@ fn netlink() {
   t_int("a0 prefix", (int64)st.raw[0].prefix, 24);
   t_int("a1 family", (int64)st.raw[1].family, 6);
   t_int("p2p keeps local", (int64)st.raw[2].b[3], 82);
-  // NLMSG_DONE ends the dump
   var done: uint8[16];
   memset(&done[0], 0, 16);
   *((uint32*)&done[0]) = (uint32)16;
   *((uint16*)&done[4]) = (uint16)3;
   t_int("done", (int64)sysinfo_lx_nl_parse(&st, &done[0], 16), 1);
-  // a length past the end stops cleanly
   *((uint32*)&buf[0]) = (uint32)4000;
   t_int("bad length", (int64)sysinfo_lx_nl_parse(&st, &buf[0], n), 1);
   if (st.raw != 0) { free(st.raw); }
-  // attaching to interfaces
   var out: SysinfoNet;
   var ifs: SysinfoNetIf[2];
   ifs[0].index = 4;
@@ -137,7 +128,6 @@ fn nvsmi() {
   t_near("nv clock", g->clock_core_mhz, 210.0);
   t_near("nv mem clock", g->clock_mem_mhz, 405.0);
   t_near("not supported", out.list[1].util_pct, -1.0);
-  // a second run updates the same entries instead of adding more
   sysinfo_lx_gpu_parse_nvsmi(&st, &out, &pool, text);
   t_int("nv count again", (int64)out.n, 2);
 }
@@ -195,7 +185,6 @@ fn helpers() {
   t_ok("not contains", !sysinfo_contains_nocase("ab", "abc"));
   t_eq("strerror", sysinfo_strerror(SYSINFO_E_UNSUPPORTED), "not supported on this platform");
   t_eq("strerror unknown", sysinfo_strerror(99), "unknown error");
-  // the pid stat line with a nasty name
   var p: SysinfoProc;
   var name: string;
   var ticks: int64 = 0;

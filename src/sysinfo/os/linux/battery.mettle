@@ -1,8 +1,6 @@
-// Batteries and mains power from /sys/class/power_supply, following the
-// kernel's ABI document (Documentation/ABI/testing/sysfs-class-power).
-// Energy is in microwatt-hours, charge in microampere-hours, power in
-// microwatts, current in microamperes and voltage in microvolts. When only
-// charge is given, energy is charge times the present voltage.
+// Batteries and mains power from /sys/class/power_supply.
+
+// Raw values are in micro units; with only charge given, energy is charge times voltage.
 import "std/mem";
 import "../../types.mettle";
 import "util.mettle";
@@ -35,7 +33,6 @@ export fn sysinfo_lx_bat_status(s: string) -> int32 {
   return SYSINFO_BAT_UNKNOWN;
 }
 
-// Reads one battery folder into b.
 fn sysinfo_lx_bat_read(pool: SysinfoLxPool*, p: SysinfoLxPath*, b: SysinfoBattery*) {
   var base: int64 = p->n;
   var tmp: uint8[128];
@@ -52,7 +49,6 @@ fn sysinfo_lx_bat_read(pool: SysinfoLxPool*, p: SysinfoLxPath*, b: SysinfoBatter
   b->voltage_v = volts;
   var vcalc: float64 = volts;
   if (vcalc <= 0.0 && vdesign > 0) { vcalc = (float64)vdesign / 1000000.0; }
-  // energy in Wh, from energy_* or charge_* times voltage
   var now: int64 = sysinfo_lx_ps_i64(p, base, "/energy_now");
   var full: int64 = sysinfo_lx_ps_i64(p, base, "/energy_full");
   var design: int64 = sysinfo_lx_ps_i64(p, base, "/energy_full_design");

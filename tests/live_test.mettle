@@ -1,6 +1,4 @@
-// A smoke test on the machine running the tests: every section opens,
-// refreshes twice, and gives sane values. Values that depend on the
-// hardware are only checked when present.
+// Smoke test on the machine running it: every section opens, refreshes twice and gives sane values.
 import "std/io";
 import "std/time";
 import "std/process";

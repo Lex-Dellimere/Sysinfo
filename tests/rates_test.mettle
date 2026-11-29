@@ -1,6 +1,4 @@
-// Rates and percentages: a tree is written to a temporary folder, sampled,
-// changed, and sampled again. Percentages are checked exactly; per-second
-// rates depend on the clock, so their ratios are checked instead.
+// Percentages are checked exactly; per-second rates depend on the clock, so their ratios are checked.
 import "std/io";
 import "std/fs";
 import "std/file";
@@ -19,7 +17,6 @@ fn root() -> string {
   return s;
 }
 
-// Writes text to root + rel, making folders as needed.
 fn put(rel: string, text: string) {
   var path: string = root() + rel;
   var k: int64 = (int64)path.length;
@@ -104,11 +101,9 @@ fn main() -> int32 {
   sysinfo_refresh(&s, what);
   t_near("backwards busy", c->total.busy, 0.0);
   t_near("backwards rx", s.net.ifs[0].rx_bps, 0.0);
-  // a CPU goes offline
   put("/proc/stat", "cpu  300 0 300 1200 0 0 0 0 0 0\ncpu0 250 0 50 400 0 0 0 0 0 0\nintr 1500 1\nctxt 6000\n");
   sysinfo_refresh(&s, (uint32)SYSINFO_CPU);
   t_int("offline", (int64)c->logical, 1);
-  // a process ends and another takes its pid: no CPU carried over
   put("/proc/100/stat", "100 (other) S 1 100 100 0 -1 0 0 0 0 0 9000 9000 0 0 20 0 1 0 77 1000 10 0\n");
   sysinfo_refresh(&s, (uint32)SYSINFO_PROC);
   t_eq("new process", s.procs.list[0].name, "other");

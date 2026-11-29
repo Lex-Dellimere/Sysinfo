@@ -1,12 +1,4 @@
-// GPUs: every /sys/class/drm/card<N> with its PCI device.
-//   AMD (amdgpu, Documentation/gpu/amdgpu): gpu_busy_percent,
-//     mem_info_vram_used and _total, and hwmon temp1, power1, freq1, freq2.
-//   Intel (i915, xe): the current GPU clock from gt_cur_freq_mhz or the xe
-//     tile's act_freq, and hwmon temperature and energy (power is the change
-//     in energy). Intel has no busy figure in sysfs.
-//   NVIDIA: the model from /proc/driver/nvidia/gpus/<slot>/information; the
-//     rest only from nvidia-smi, run when SYSINFO_GPU_NVSMI is asked for.
-// Names come from the pci.ids database when it is installed.
+// GPUs: /sys/class/drm cards with their PCI device; NVIDIA figures beyond the name need SYSINFO_GPU_NVSMI.
 import "std/mem";
 import "std/fs";
 import "std/time";
@@ -38,7 +30,6 @@ export struct SysinfoLxGpu {
   nvsmi: bool;
 }
 
-// The vendor and device names for a PCI id from pci.ids text. Either view
 // may come back empty.
 export fn sysinfo_lx_pci_names(text: string, vendor: int32, device: int32, vname: string*, dname: string*) {
   var s: SysinfoLxScan = sysinfo_lx_scan_str(text);
@@ -102,7 +93,6 @@ fn sysinfo_lx_i64_at(p: SysinfoLxPath*, base: int64, file: string) -> int64 {
   return sysinfo_lx_read_i64(sysinfo_lx_path_str(p), -1);
 }
 
-// The first hwmon folder of a device, appended to p. False when none.
 fn sysinfo_lx_dev_hwmon(p: SysinfoLxPath*, devbase: int64) -> bool {
   p->n = devbase;
   sysinfo_lx_path_add(p, "/hwmon");
@@ -122,7 +112,6 @@ fn sysinfo_lx_link_base(p: SysinfoLxPath*, pool: SysinfoLxPool*) -> string {
   return sysinfo_lx_pool_add(pool, sysinfo_lx_base(sysinfo_lx_view(&buf[0], n)));
 }
 
-// The model line of /proc/driver/nvidia/gpus/<slot>/information.
 fn sysinfo_lx_nv_model(c: SysinfoLxCtx*, pool: SysinfoLxPool*, slot: string) -> string {
   var p: SysinfoLxPath;
   sysinfo_lx_path_at(&p, c->root, "/proc/driver/nvidia/gpus/");
@@ -162,8 +151,7 @@ fn sysinfo_lx_csv_num(t: string) -> float64 {
   return sysinfo_lx_f64(&s);
 }
 
-// Applies nvidia-smi CSV output (the query in sysinfo_lx_nvsmi) to the
-// list, adding GPUs not seen in sysfs.
+// Adds nvidia-smi CSV output to the list, including GPUs not seen in sysfs.
 export fn sysinfo_lx_gpu_parse_nvsmi(st: SysinfoLxGpu*, out: SysinfoGpus*, pool: SysinfoLxPool*, text: string) {
   var s: SysinfoLxScan = sysinfo_lx_scan_str(text);
   while (!sysinfo_lx_end(&s)) {
@@ -229,7 +217,6 @@ export fn sysinfo_lx_gpu_init(st: SysinfoLxGpu*, c: SysinfoLxCtx*, out: SysinfoG
   sysinfo_lx_path_at(&dir, c->root, "/sys/class/drm");
   var cards: SysinfoLxNames;
   var count: int32 = sysinfo_lx_names(sysinfo_lx_path_str(&dir), "card", &cards);
-  // pci.ids, read only when some GPU is found
   var ids: SysinfoLxBuf;
   var have_ids: int32 = 0;
   for i in 0..count {

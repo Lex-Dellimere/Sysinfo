@@ -1,15 +1,6 @@
-// Sensors: every hwmon chip in /sys/class/hwmon, following the kernel's
-// sysfs-interface for hwmon (Documentation/hwmon/sysfs-interface.rst):
-// temp*_input (millidegree C), fan*_input (RPM), in*_input (millivolt),
-// power*_input or power*_average (microwatt), curr*_input (milliampere),
-// with *_label, *_min, *_max and *_crit beside them. The set of inputs is
-// found once; each refresh reads the kept-open input files.
-//
-// Some inputs ask the hardware on every read (NVMe drives answer an admin
-// command, SPD hubs sit on a slow bus), which can take tens of
-// milliseconds and wake a sleeping drive. An input whose read took longer
-// than 5 ms is read again at most every 5 seconds; in between it keeps its
-// last value.
+// Sensors: hwmon inputs from /sys/class/hwmon.
+
+// An input whose read took over 5 ms (NVMe, SPD hubs) is re-read at most every 5 seconds.
 import "std/mem";
 import "std/time";
 import "../../types.mettle";
@@ -25,8 +16,7 @@ export struct SysinfoLxSensors {
   cap: int32;
 }
 
-// The kind, scale and index of a hwmon file name such as "temp3_input".
-// Returns false for anything else.
+// Returns false when name is not a hwmon input.
 export fn sysinfo_lx_hwmon_input(name: string, kind: int32*, scale: float64*, index: int32*, prefix_len: int32*) -> bool {
   var n: int64 = (int64)name.length;
   var k: int32 = 0;
@@ -91,7 +81,6 @@ fn sysinfo_lx_sensors_chip(st: SysinfoLxSensors*, out: SysinfoSensors*, chipdir:
   p.n = cbase;
   var files: SysinfoLxNames;
   var count: int32 = sysinfo_lx_names(sysinfo_lx_path_str(&p), "", &files);
-  // in kind order: temperatures, fans, voltages, power, current
   for kind in 1..6 {
     for i in 0..count {
       var name: string = sysinfo_lx_names_at(&files, i);
@@ -122,7 +111,6 @@ fn sysinfo_lx_sensors_chip(st: SysinfoLxSensors*, out: SysinfoSensors*, chipdir:
       st->scale[slot] = scale;
       s->chip = chip;
       s->kind = k;
-      // the stem, such as "temp3"
       var sn: int64 = (int64)pre;
       var x: int32 = idx;
       var digits: int64 = 1;

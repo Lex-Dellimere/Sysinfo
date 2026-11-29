@@ -1,6 +1,6 @@
-// Memory: /proc/meminfo for sizes and /proc/vmstat for swap traffic
-// (proc(5)). "used" is total minus MemAvailable, as free(1) and btop show
-// it; "cached" is Cached plus SReclaimable, as free(1) counts it.
+// Memory: sizes from /proc/meminfo, swap traffic from /proc/vmstat.
+
+// used is total minus MemAvailable; cached is Cached plus SReclaimable, as free(1) counts it.
 import "std/time";
 import "../../types.mettle";
 import "util.mettle";
@@ -20,7 +20,6 @@ fn sysinfo_lx_pct(part: int64, whole: int64) -> float64 {
   return (float64)part * 100.0 / (float64)whole;
 }
 
-// Fills the sizes from /proc/meminfo text.
 export fn sysinfo_lx_mem_parse(out: SysinfoMem*, text: string) {
   var total: int64 = -1;
   var free_b: int64 = -1;
@@ -46,7 +45,7 @@ export fn sysinfo_lx_mem_parse(out: SysinfoMem*, text: string) {
     else if (sysinfo_lx_eq(key, "SwapFree:")) { sf = v; }
     sysinfo_lx_next_line(&s);
   }
-  // Kernels before 3.14 have no MemAvailable: estimate it as free(1) did.
+  // Kernels before 3.14 lack MemAvailable; estimate it.
   if (avail < 0 && free_b >= 0) {
     avail = free_b;
     if (buffers > 0) { avail = avail + buffers; }
@@ -71,7 +70,6 @@ export fn sysinfo_lx_mem_parse(out: SysinfoMem*, text: string) {
   if (st > 0) { out->swap_used_pct = sysinfo_lx_pct(out->swap_used, st); }
 }
 
-// Swap traffic from /proc/vmstat text: pages in and out since boot.
 export fn sysinfo_lx_vmstat_swap(text: string, pin: int64*, pout: int64*) {
   var s: SysinfoLxScan = sysinfo_lx_scan_str(text);
   *pin = -1;

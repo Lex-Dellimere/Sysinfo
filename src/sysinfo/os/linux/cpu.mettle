@@ -1,7 +1,4 @@
-// CPU: usage from /proc/stat (proc(5)), model and vendor from /proc/cpuinfo,
-// topology and frequency from /sys/devices/system/cpu (cpufreq), and
-// temperatures from hwmon (coretemp, k10temp, zenpower, cpu_thermal) with
-// thermal zones as a fallback.
+// CPU: /proc/stat usage, /proc/cpuinfo, cpufreq and topology in sysfs, hwmon temperatures.
 import "std/mem";
 import "std/fs";
 import "std/time";
@@ -23,7 +20,6 @@ export struct SysinfoLxCpu {
   prev_intr: int64;
   prev_ns: int64;
   cores_cap: int32;
-  // Per CPU number (index = cpu), opened lazily.
   fd_freq: int64*;
   freq_min: float64*;
   freq_max: float64*;
@@ -72,7 +68,6 @@ fn sysinfo_lx_cpu_slots(st: SysinfoLxCpu*, slots: int32) {
   st->prev_cap = c;
 }
 
-// Percentages from the change between two sets of counters.
 // Order: user nice system idle iowait irq softirq steal guest guest_nice.
 export fn sysinfo_lx_cpu_usage(now: uint64*, before: uint64*, u: SysinfoCpuUsage*) {
   var d: float64[10];
@@ -109,8 +104,7 @@ fn sysinfo_lx_cpu_core_slot(st: SysinfoLxCpu*, out: SysinfoCpu*, idx: int32) -> 
   return &out->cores[idx];
 }
 
-// Parses /proc/stat text: usage per CPU (as the change since the last call),
-// context switches and interrupts. secs is the time since the last call.
+// secs is the time since the last call.
 export fn sysinfo_lx_cpu_parse_stat(st: SysinfoLxCpu*, out: SysinfoCpu*, text: string, secs: float64) {
   var s: SysinfoLxScan = sysinfo_lx_scan_str(text);
   var now: uint64[10];
@@ -164,9 +158,7 @@ export fn sysinfo_lx_cpu_parse_stat(st: SysinfoLxCpu*, out: SysinfoCpu*, text: s
   st->have_prev = true;
 }
 
-// Model and vendor from /proc/cpuinfo text, and the "cpu MHz" of each
-// processor when freq is true. On ARM the vendor comes from the implementer
-// code.
+// On ARM the vendor comes from the implementer code.
 export fn sysinfo_lx_cpu_parse_cpuinfo(st: SysinfoLxCpu*, out: SysinfoCpu*, text: string, names: bool, freq: bool) {
   var s: SysinfoLxScan = sysinfo_lx_scan_str(text);
   var cpu: int32 = -1;
@@ -225,7 +217,6 @@ export fn sysinfo_lx_cpu_parse_cpuinfo(st: SysinfoLxCpu*, out: SysinfoCpu*, text
   out->vendor = sysinfo_lx_pool_add(&st->perm, vendor);
 }
 
-// Reads topology and frequency limits for one CPU, once.
 fn sysinfo_lx_cpu_lookup(st: SysinfoLxCpu*, c: SysinfoLxCtx*, cpu: int32) {
   var p: SysinfoLxPath;
   sysinfo_lx_path_at(&p, c->root, "/sys/devices/system/cpu/cpu");
@@ -247,7 +238,6 @@ fn sysinfo_lx_cpu_lookup(st: SysinfoLxCpu*, c: SysinfoLxCtx*, cpu: int32) {
   p.n = base;
   sysinfo_lx_path_add(&p, "/cpufreq/scaling_cur_freq");
   st->fd_freq[cpu] = sysinfo_lx_open(sysinfo_lx_path_str(&p));
-  // the core temperature file, by package and core
   st->fd_temp[cpu] = -1;
   var pk: int32 = st->pkg_id[cpu];
   if (pk < 0) { pk = 0; }
@@ -261,8 +251,6 @@ fn sysinfo_lx_name_is(buf: uint8*, n: int64, t: string) -> bool {
   return sysinfo_lx_eq(sysinfo_lx_view(buf, n), t);
 }
 
-// Looks through hwmon for CPU temperature chips. Remembers the package
-// file and each core file (coretemp labels them "Core N").
 fn sysinfo_lx_cpu_find_temps(st: SysinfoLxCpu*, c: SysinfoLxCtx*, out: SysinfoCpu*) {
   st->fd_pkg_temp = -1;
   var p: SysinfoLxPath;
@@ -336,7 +324,6 @@ fn sysinfo_lx_cpu_find_temps(st: SysinfoLxCpu*, c: SysinfoLxCtx*, out: SysinfoCp
       }
   }
   if (st->fd_pkg_temp >= 0) { sysinfo_lx_names_free(&names); return; }
-  // Fallback: a thermal zone for the package.
   sysinfo_lx_path_at(&dir, c->root, "/sys/class/thermal");
   count = sysinfo_lx_names(sysinfo_lx_path_str(&dir), "thermal_zone", &names);
   for zi in 0..count {
@@ -386,7 +373,6 @@ export fn sysinfo_lx_cpu_refresh(st: SysinfoLxCpu*, c: SysinfoLxCtx*, out: Sysin
   st->prev_ns = t;
   sysinfo_lx_cpu_parse_stat(st, out, sysinfo_lx_view(c->buf.p, n), secs);
   c->ncpu = out->logical;
-  // topology, limits and frequency
   var need_info: bool = false;
   var pairs: int32 = 0;
   var pkgs: int32 = 0;
@@ -407,7 +393,6 @@ export fn sysinfo_lx_cpu_refresh(st: SysinfoLxCpu*, c: SysinfoLxCtx*, out: Sysin
     }
     core->temp_c = SYSINFO_NA_TEMP;
     if (st->fd_temp[cpu] >= 0) { core->temp_c = sysinfo_lx_milli_c(st->fd_temp[cpu]); }
-    // count distinct cores and packages among the CPUs seen so far
     if (core->core_id >= 0) {
       var seen: bool = false;
       var seen_pkg: bool = false;

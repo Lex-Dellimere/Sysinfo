@@ -1,5 +1,4 @@
-// The Linux backend: every Linux detail sits below this file. It exports
-// the sysinfo_os_* entry points the public API calls.
+// The Linux backend: exports the sysinfo_os_* entry points.
 import "std/mem";
 import "std/process";
 import "../../types.mettle";
@@ -31,7 +30,6 @@ struct SysinfoLx {
 
 fn sysinfo_lx_of(s: Sysinfo*) -> SysinfoLx* { return (SysinfoLx*)s->os; }
 
-// Sets up the sections in `what` that are not set up yet.
 fn sysinfo_lx_setup(s: Sysinfo*, x: SysinfoLx*, what: uint32) -> int32 {
   var todo: uint32 = what & ~x->ready;
   var c: SysinfoLxCtx* = &x->ctx;

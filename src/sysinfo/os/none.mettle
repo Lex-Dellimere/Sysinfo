@@ -1,6 +1,4 @@
-// The backend for platforms not implemented yet (Windows, macOS). Every
-// call reports SYSINFO_E_UNSUPPORTED. A real backend goes in os/<platform>/
-// and exports these same four functions.
+// Backend for platforms not implemented yet; every call returns SYSINFO_E_UNSUPPORTED.
 import "../types.mettle";
 
 export fn sysinfo_os_open(s: Sysinfo*, what: uint32, root: string) -> int32 {

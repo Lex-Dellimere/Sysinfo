@@ -1,7 +1,4 @@
-// Disks: mounted file systems from /proc/self/mounts with sizes from
-// statfs(2), skipping the virtual ones that /proc/filesystems marks "nodev"
-// (as psutil does); block-device I/O from /proc/diskstats (the kernel's
-// Documentation/admin-guide/iostats.rst). Sectors there are always 512 bytes.
+// Disks: file systems from /proc/self/mounts and statfs, block I/O from /proc/diskstats.
 import "std/mem";
 import "std/time";
 import "../../types.mettle";
@@ -10,7 +7,6 @@ import "ctx.mettle";
 import "arch_x86_64.mettle" if x86_64;
 import "arch_aarch64.mettle" if aarch64;
 
-// What is kept about one block device between refreshes.
 struct SysinfoLxBlk {
   key: uint64;              // hash of the name
   partition: int32;         // -1 unknown, 0, 1
@@ -36,7 +32,6 @@ export struct SysinfoLxDisk {
   prev_ns: int64;
 }
 
-// FNV-1a, to match device names between refreshes.
 export fn sysinfo_lx_hash(s: string) -> uint64 {
   var h: uint64 = (uint64)14695981039346656037;
   for k in 0..s.length {
@@ -46,8 +41,7 @@ export fn sysinfo_lx_hash(s: string) -> uint64 {
   return h;
 }
 
-// Copies a mounts field into the pool, turning \040-style octal escapes
-// back into bytes.
+// Decodes \040-style octal escapes.
 export fn sysinfo_lx_unescape(pool: SysinfoLxPool*, t: string) -> string {
   var has: bool = false;
   for k in 0..t.length { if (t[k] == '\\') { has = true; } }
@@ -76,7 +70,6 @@ export fn sysinfo_lx_unescape(pool: SysinfoLxPool*, t: string) -> string {
   return sysinfo_lx_pool_add_bytes(pool, &tmp[0], n);
 }
 
-// True when fstype is listed as nodev in the /proc/filesystems text.
 export fn sysinfo_lx_is_nodev(fstext: string, fstype: string) -> bool {
   var s: SysinfoLxScan = sysinfo_lx_scan_str(fstext);
   while (!sysinfo_lx_end(&s)) {
@@ -90,7 +83,6 @@ export fn sysinfo_lx_is_nodev(fstext: string, fstype: string) -> bool {
   return false;
 }
 
-// True when the comma-separated options include "ro".
 export fn sysinfo_lx_opts_ro(opts: string) -> bool {
   var a: int64 = 0;
   var len: int64 = (int64)opts.length;
@@ -112,7 +104,7 @@ fn sysinfo_lx_fs_slot(st: SysinfoLxDisk*, out: SysinfoDisk*, i: int32) -> Sysinf
   return &out->fs[i];
 }
 
-// Fills sizes with statfs(2). Leaves them at -1 when the call fails.
+// Leaves sizes at -1 when statfs fails.
 fn sysinfo_lx_statfs(f: SysinfoFs*) {
   var path: uint8[4097];
   var n: int64 = (int64)f->mount.length;
@@ -138,7 +130,6 @@ fn sysinfo_lx_statfs(f: SysinfoFs*) {
   if ((b[10] & 1) != 0) { f->read_only = true; }   // ST_RDONLY
 }
 
-// Parses mounts text into out->fs, keeping real file systems only.
 export fn sysinfo_lx_disk_parse_mounts(st: SysinfoLxDisk*, out: SysinfoDisk*, pool: SysinfoLxPool*, text: string, fstext: string, live: bool) {
   var s: SysinfoLxScan = sysinfo_lx_scan_str(text);
   var n: int32 = 0;
@@ -149,7 +140,7 @@ export fn sysinfo_lx_disk_parse_mounts(st: SysinfoLxDisk*, out: SysinfoDisk*, po
     var opts: string = sysinfo_lx_word(&s);
     sysinfo_lx_next_line(&s);
     if (typ.length == (uint64)0) { continue; }
-    // psutil's rule: drop nodev types, but keep zfs, which says nodev.
+    // Drop nodev types except zfs, which reports nodev.
     if (sysinfo_lx_is_nodev(fstext, typ) && !sysinfo_lx_eq(typ, "zfs")) { continue; }
     var f: SysinfoFs* = sysinfo_lx_fs_slot(st, out, n);
     var blank: SysinfoFs;
@@ -182,7 +173,7 @@ fn sysinfo_lx_find_prev(st: SysinfoLxDisk*, key: uint64, hint: int32) -> Sysinfo
   return (SysinfoLxBlk*)0;
 }
 
-// Parses /proc/diskstats text. Devices that never did any I/O are left out.
+// Devices with no I/O are left out. Sectors are 512 bytes.
 export fn sysinfo_lx_disk_parse_stats(st: SysinfoLxDisk*, c: SysinfoLxCtx*, out: SysinfoDisk*, pool: SysinfoLxPool*, text: string, secs: float64) {
   var s: SysinfoLxScan = sysinfo_lx_scan_str(text);
   var n: int32 = 0;
@@ -239,7 +230,6 @@ export fn sysinfo_lx_disk_parse_stats(st: SysinfoLxDisk*, c: SysinfoLxCtx*, out:
     n = n + 1;
   }
   out->n_dev = n;
-  // the new counters become the old ones
   var t: SysinfoLxBlk* = st->prev;
   var tc: int32 = st->prev_cap;
   st->prev = st->next;

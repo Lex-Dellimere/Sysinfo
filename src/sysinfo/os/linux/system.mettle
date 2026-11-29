@@ -1,7 +1,4 @@
-// System: host name, OS release, kernel, architecture, uptime, boot time,
-// load averages and logged-in users.
-//   /proc/sys/kernel/{hostname,ostype,osrelease,arch}, /etc/os-release
-//   (os-release(5)), /proc/uptime, /proc/loadavg, /run/utmp (utmp(5)).
+// System: host, OS, kernel, uptime, load and users from /proc, /etc and /run.
 import "std/mem";
 import "std/fs";
 import "../../types.mettle";
@@ -18,7 +15,6 @@ export struct SysinfoLxSystem {
   fd_hostname: int64;
 }
 
-// One value of os-release text: KEY=value, KEY="value" or KEY='value'.
 // Returns an empty view when the key is missing.
 export fn sysinfo_lx_osrel_value(text: string, key: string) -> string {
   var s: SysinfoLxScan = sysinfo_lx_scan_str(text);
@@ -37,7 +33,6 @@ export fn sysinfo_lx_osrel_value(text: string, key: string) -> string {
   return sysinfo_lx_view(s.p, 0);
 }
 
-// Fills uptime, load and task counts from /proc/uptime and /proc/loadavg text.
 export fn sysinfo_lx_system_parse_uptime(out: SysinfoSystem*, text: string) {
   var s: SysinfoLxScan = sysinfo_lx_scan_str(text);
   if (s.n > 0) { out->uptime_s = sysinfo_lx_f64(&s); }
@@ -54,8 +49,7 @@ export fn sysinfo_lx_system_parse_loadavg(out: SysinfoSystem*, text: string) {
   out->procs_total = (int32)sysinfo_lx_u64(&s);
 }
 
-// Counts USER_PROCESS records in utmp data (384-byte records on 64-bit
-// glibc systems; ut_type is the first 16-bit field).
+// Counts USER_PROCESS records (384 bytes each on 64-bit glibc; ut_type is the first 16-bit field).
 export fn sysinfo_lx_utmp_users(p: uint8*, n: int64) -> int32 {
   var users: int32 = 0;
   var k: int64 = 0;
@@ -67,9 +61,8 @@ export fn sysinfo_lx_utmp_users(p: uint8*, n: int64) -> int32 {
   return users;
 }
 
-// Counts logind sessions in /run/systemd/sessions, for systems that no
-// longer keep utmp. Service-manager and background sessions are left out,
-// which matches what who(1) lists. Returns -1 when the folder is missing.
+// For systems without utmp. Service-manager and background sessions are skipped, as who(1) does.
+// Returns -1 when the folder is missing.
 fn sysinfo_lx_logind_users(c: SysinfoLxCtx*) -> int32 {
   var dir: SysinfoLxPath;
   sysinfo_lx_path_at(&dir, c->root, "/run/systemd/sessions");
@@ -132,7 +125,7 @@ export fn sysinfo_lx_system_init(st: SysinfoLxSystem*, c: SysinfoLxCtx*, out: Sy
 export fn sysinfo_lx_system_refresh(st: SysinfoLxSystem*, c: SysinfoLxCtx*, out: SysinfoSystem*) -> int32 {
   var status: int32 = SYSINFO_OK;
   var tmp: uint8[256];
-  // The host name can change, so it is read every time into the other pool.
+  // The host name can change, so it is read every refresh.
   var n: int64 = sysinfo_lx_fd_small(st->fd_hostname, &tmp[0], 256);
   var pool: SysinfoLxPool* = sysinfo_lx_pools_next(&st->pools);
   out->hostname = sysinfo_lx_pool_add_bytes(pool, &tmp[0], n);

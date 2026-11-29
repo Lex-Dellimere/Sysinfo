@@ -1,12 +1,4 @@
-// Processes: one pass over /proc/<pid>/ per refresh (proc(5)).
-//   stat:    name, state, ppid, times, priority, nice, threads, start, sizes
-//   statm:   shared pages (only with SYSINFO_PROC_SHARED)
-//   status:  real uid and gid (read once per process)
-//   cmdline, exe: read once per process, as btop and Rust's sysinfo do
-//   io, fd/: only with SYSINFO_PROC_IO and SYSINFO_PROC_FILES
-// A process is the same one between refreshes when both its pid and its
-// start time match, so a reused pid is never mixed up with the old one.
-// User and group names come from /etc/passwd and /etc/group.
+// Processes from /proc/<pid>, matched between refreshes by pid and start time.
 import "std/mem";
 import "std/fs";
 import "std/time";
@@ -16,7 +8,6 @@ import "ctx.mettle";
 
 struct SysinfoLxIdName { id: int32; name: string; }
 
-// What is kept per process for rates.
 struct SysinfoLxProcPrev { ticks: int64; io_r: int64; io_w: int64; }
 
 export struct SysinfoLxProc {
@@ -44,9 +35,6 @@ export struct SysinfoLxProc {
   want_shared: bool;
 }
 
-// ---- users and groups ------------------------------------------------------
-
-// Parses passwd or group text (name:x:id:...) into a table sorted by id.
 fn sysinfo_lx_load_ids(pool: SysinfoLxPool*, text: string, n_out: int32*) -> SysinfoLxIdName* {
   var cap: int32 = 0;
   var list: SysinfoLxIdName* = (SysinfoLxIdName*)0;
@@ -100,10 +88,7 @@ fn sysinfo_lx_name_or_num(pool: SysinfoLxPool*, list: SysinfoLxIdName*, n: int32
   return sysinfo_lx_pool_add_bytes(pool, &tmp[0], k);
 }
 
-// ---- parsing ---------------------------------------------------------------
-
-// Parses /proc/<pid>/stat text. The name sits in parentheses and may hold
-// spaces or ')' itself, so the fields start after the last ')'.
+// The name sits in parentheses and may hold spaces or ')', so fields start after the last ')'.
 // Returns false when the text is not a stat line.
 export fn sysinfo_lx_parse_pid_stat(text: string, p: SysinfoProc*, name: string*, ticks: int64*, page: int64) -> bool {
   var n: int64 = (int64)text.length;
@@ -139,7 +124,6 @@ export fn sysinfo_lx_parse_pid_stat(text: string, p: SysinfoProc*, name: string*
   return true;
 }
 
-// Real uid and gid from /proc/<pid>/status text.
 export fn sysinfo_lx_parse_pid_status(text: string, uid: int32*, gid: int32*) {
   var s: SysinfoLxScan = sysinfo_lx_scan_str(text);
   while (!sysinfo_lx_end(&s)) {
@@ -149,7 +133,6 @@ export fn sysinfo_lx_parse_pid_status(text: string, uid: int32*, gid: int32*) {
   }
 }
 
-// Storage bytes from /proc/<pid>/io text.
 export fn sysinfo_lx_parse_pid_io(text: string, r: int64*, w: int64*) {
   var s: SysinfoLxScan = sysinfo_lx_scan_str(text);
   while (!sysinfo_lx_end(&s)) {
@@ -159,7 +142,6 @@ export fn sysinfo_lx_parse_pid_io(text: string, r: int64*, w: int64*) {
   }
 }
 
-// Turns cmdline's NUL separators into spaces and drops the trailing ones.
 export fn sysinfo_lx_cmdline(p: uint8*, n: int64) -> int64 {
   var len: int64 = n;
   while (len > 0 && p[len - 1] == (uint8)0) { len = len - 1; }
@@ -178,8 +160,6 @@ fn sysinfo_lx_long_name(name: string, cmd: string) -> string {
   if (arg0.length > name.length && sysinfo_lx_starts(arg0, name)) { return arg0; }
   return name;
 }
-
-// ---- the list --------------------------------------------------------------
 
 fn sysinfo_lx_proc_find(list: SysinfoProc*, n: int32, pid: int32) -> int32 {
   var lo: int32 = 0;
@@ -220,8 +200,6 @@ fn sysinfo_lx_proc_cur_rate(st: SysinfoLxProc*) -> SysinfoLxProcPrev* {
   return st->pb;
 }
 
-// Sorts the new list by pid. /proc lists in pid order, so this is
-// usually a single pass.
 fn sysinfo_lx_proc_sort(list: SysinfoProc*, rate: SysinfoLxProcPrev*, n: int32) {
   for i in 1..n {
     if (list[i - 1].pid <= list[i].pid) { continue; }
@@ -238,7 +216,7 @@ fn sysinfo_lx_proc_sort(list: SysinfoProc*, rate: SysinfoLxProcPrev*, n: int32) 
   }
 }
 
-// Reads one process. Returns false when it is gone or unreadable.
+// Returns false when the process is gone or unreadable.
 fn sysinfo_lx_proc_read(st: SysinfoLxProc*, c: SysinfoLxCtx*, pool: SysinfoLxPool*, pid: int32,
                         p: SysinfoProc*, rate: SysinfoLxProcPrev*, secs: float64) -> bool {
   var path: SysinfoLxPath;
@@ -269,7 +247,6 @@ fn sysinfo_lx_proc_read(st: SysinfoLxProc*, c: SysinfoLxCtx*, pool: SysinfoLxPoo
   p->parent = -1;
   p->first_child = -1;
   p->next_sibling = -1;
-  // the same process as last time?
   var old: SysinfoProc* = (SysinfoProc*)0;
   var old_rate: SysinfoLxProcPrev* = (SysinfoLxProcPrev*)0;
   var k: int32 = sysinfo_lx_proc_find(st->prev, st->n_prev, pid);
@@ -312,7 +289,7 @@ fn sysinfo_lx_proc_read(st: SysinfoLxProc*, c: SysinfoLxCtx*, pool: SysinfoLxPoo
   p->name = sysinfo_lx_pool_add(pool, sysinfo_lx_long_name(name, p->cmdline));
   if (c->ncpu > 0) { p->cpu_total_pct = p->cpu_pct / (float64)c->ncpu; }
   if (c->mem_total > 0) { p->mem_pct = (float64)p->rss * 100.0 / (float64)c->mem_total; }
-  // shared pages, only when asked for: statm is one more file per process
+  // statm costs one more file per process.
   p->shared = -1;
   var m2: int64 = 0;
   var tmp: uint8[128];
@@ -359,7 +336,6 @@ fn sysinfo_lx_proc_read(st: SysinfoLxProc*, c: SysinfoLxCtx*, pool: SysinfoLxPoo
   return true;
 }
 
-// Links each process to its parent, first child and next sibling.
 export fn sysinfo_lx_proc_tree(list: SysinfoProc*, n: int32) {
   for i in 0..n {
     list[i].parent = -1;
@@ -393,7 +369,6 @@ export fn sysinfo_lx_proc_init(st: SysinfoLxProc*, c: SysinfoLxCtx*, out: Sysinf
   return SYSINFO_OK;
 }
 
-// Turns the extras on or off.
 export fn sysinfo_lx_proc_extras(st: SysinfoLxProc*, what: uint32) {
   if ((what & (uint32)SYSINFO_PROC_IO) != (uint32)0) { st->want_io = true; }
   if ((what & (uint32)SYSINFO_PROC_FILES) != (uint32)0) { st->want_files = true; }

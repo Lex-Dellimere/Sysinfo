@@ -1,5 +1,4 @@
-// Every section read from the fake tree in tests/fixtures/linux, with the
-// exact values tools/make_fixtures.py wrote.
+// Every section read from tests/fixtures/linux, checked against the values tools/make_fixtures.py wrote.
 import "std/io";
 import "sysinfo";
 import "tutil";
@@ -182,7 +181,6 @@ fn procs(s: Sysinfo*) {
   t_eq("kthread cmdline", sysinfo_proc_find(p, 7)->cmdline, "");
   t_eq("root", sysinfo_proc_find(p, 1)->user, "root");
   t_ok("missing pid", sysinfo_proc_find(p, 2) == 0);
-  // the tree
   t_int("parent of 7 missing", (int64)sysinfo_proc_find(p, 7)->parent, -1);
   var kids: int32[8];
   var nk: int32 = sysinfo_proc_children(p, 42, &kids[0], 8);
@@ -198,7 +196,6 @@ fn procs(s: Sysinfo*) {
   t_int("desc 1", (int64)p->list[kids[1]].pid, 43);
   t_int("desc 2", (int64)p->list[kids[2]].pid, 44);
   t_int("desc 3", (int64)p->list[kids[3]].pid, 45);
-  // filter and sort
   var f: SysinfoProcFilter;
   sysinfo_proc_filter_init(&f);
   f.uid = 1000;
@@ -336,8 +333,6 @@ fn main() -> int32 {
   sensors(&s);
   gpus(&s);
   power(&s);
-  // a second refresh of the same tree keeps the same answers and gives
-  // zero rates, since nothing changed
   t_int("refresh", (int64)sysinfo_refresh(&s, what), 0);
   t_near("busy still 0", s.cpu.total.busy, 0.0);
   t_near("rx rate 0", s.net.ifs[1].rx_bps, 0.0);
@@ -346,13 +341,11 @@ fn main() -> int32 {
   mem(&s);
   sysinfo_close(&s);
   sysinfo_close(&s);
-  // without SYSINFO_PROC_SHARED, statm is not read
   sysinfo_open_at(&s, (uint32)SYSINFO_PROC, ROOT);
   t_int("shared off", sysinfo_proc_find(&s.procs, 42)->shared, -1);
   t_int("rss still read", sysinfo_proc_find(&s.procs, 42)->rss, 500 * 4096);
   sysinfo_close(&s);
   t_int("refresh after close", (int64)sysinfo_refresh(&s, what), (int64)SYSINFO_E_NOTOPEN);
-  // a root with nothing in it: every section reports, nothing crashes
   r = sysinfo_open_at(&s, what, "tests/fixtures/none");
   t_ok("empty root reports an error", r != 0);
   t_int("empty cpu", (int64)s.cpu.logical, 0);

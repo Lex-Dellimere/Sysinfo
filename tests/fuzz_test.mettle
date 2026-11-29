@@ -1,6 +1,4 @@
-// Feeds random and mutated text to every parser of the Linux backend. A
-// pass means no crash, no hang and no out-of-range read (debug builds
-// check slice bounds).
+// Feeds random and mutated text to every parser; a pass means no crash, hang or out-of-range read.
 import "std/io";
 import "std/mem";
 import "sysinfo";
@@ -19,7 +17,6 @@ fn below(n: int64) -> int64 { return (int64)(rnd() % (uint64)n); }
 
 const ALPHA: string = "0123456789 \t\n:()/\\-.,abcxyzRSZcpu\"'=#[]";
 
-// Random text, or a seed text with random bytes changed, cut or repeated.
 fn gen(buf: uint8*, cap: int64, seed: string) -> int64 {
   var mode: int64 = below(4);
   var n: int64 = 0;
@@ -108,7 +105,6 @@ fn main() -> int32 {
     sysinfo_lx_net_parse_dev(&net, &c, &net_out, &pool, sysinfo_lx_view(buf, n), 1.0);
     n = gen(buf, cap, SOCK);
     sysinfo_lx_parse_sockstat(&net_out, sysinfo_lx_view(buf, n));
-    // netlink: random bytes, plus a valid header now and then
     n = gen(buf, cap, "");
     if (n >= 16 && below(2) == 0) {
       *((uint32*)buf) = (uint32)below(n + 8);

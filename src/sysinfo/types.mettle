@@ -1,14 +1,5 @@
-// The public data of sysinfo: what each section holds, the flags that pick
-// sections, and the status codes.
-//
-// Missing data never stops a refresh. A number that could not be read is
-// SYSINFO_NA (-1 for whole numbers, -1.0 for rates and percentages) and a
-// temperature that could not be read is SYSINFO_NA_TEMP. A string that could
-// not be read is empty. Strings are views owned by the Sysinfo; each stays
-// valid until the second refresh of its section after the one that set it,
-// so copy one you keep longer.
+// Public data of sysinfo: section flags, status codes and one struct per section.
 
-// ---- sections (the `what` flags) -------------------------------------------
 export const SYSINFO_SYSTEM = 1;      // host, OS, kernel, uptime, load, users
 export const SYSINFO_CPU = 2;
 export const SYSINFO_MEM = 4;
@@ -19,27 +10,24 @@ export const SYSINFO_SENSORS = 64;
 export const SYSINFO_GPU = 128;
 export const SYSINFO_BATTERY = 256;
 export const SYSINFO_ALL = 511;
-// Extras: costly details that are off unless asked for.
 export const SYSINFO_PROC_IO = 1024;      // per-process I/O (often needs root)
 export const SYSINFO_PROC_FILES = 2048;   // per-process open file count
 export const SYSINFO_GPU_NVSMI = 4096;    // run nvidia-smi for NVIDIA figures
 export const SYSINFO_PROC_SHARED = 8192;  // per-process shared memory (one more read each)
 
-// ---- status codes ----------------------------------------------------------
 export const SYSINFO_OK = 0;
 export const SYSINFO_E_UNSUPPORTED = -1;  // not implemented on this platform
-export const SYSINFO_E_INVALID = -2;      // a bad argument
+export const SYSINFO_E_INVALID = -2;
 export const SYSINFO_E_NOMEM = -3;
 export const SYSINFO_E_IO = -4;           // a source could not be read
 export const SYSINFO_E_NOTFOUND = -5;     // no such process or device
-export const SYSINFO_E_PERM = -6;         // not allowed
+export const SYSINFO_E_PERM = -6;
 export const SYSINFO_E_NOTOPEN = -7;      // sysinfo_open was not called
 
-// ---- missing values --------------------------------------------------------
+// Unreadable numbers are SYSINFO_NA, temperatures SYSINFO_NA_TEMP, strings empty.
 export const SYSINFO_NA = -1;
 export const SYSINFO_NA_TEMP = -273.15;
 
-// ---- system ----------------------------------------------------------------
 export struct SysinfoSystem {
   status: int32;
   hostname: string;
@@ -55,14 +43,12 @@ export struct SysinfoSystem {
   load1: float64;
   load5: float64;
   load15: float64;
-  users: int32;             // logged-in sessions
+  users: int32;
   procs_running: int32;
   procs_total: int32;       // tasks, threads included
 }
 
-// ---- CPU -------------------------------------------------------------------
-// Shares of time over the last interval, in percent. busy is everything but
-// idle and iowait. guest time is also counted inside user, as the kernel does.
+// Percent of the last interval. busy is all but idle and iowait; guest counts inside user.
 export struct SysinfoCpuUsage {
   busy: float64;
   user: float64;
@@ -77,14 +63,14 @@ export struct SysinfoCpuUsage {
 }
 
 export struct SysinfoCore {
-  cpu: int32;               // logical CPU number
+  cpu: int32;
   core_id: int32;           // physical core within its package, or -1
   package_id: int32;        // socket, or -1
   usage: SysinfoCpuUsage;
   freq_mhz: float64;
   freq_min_mhz: float64;
   freq_max_mhz: float64;
-  temp_c: float64;          // the temperature of its core, when known
+  temp_c: float64;
 }
 
 export struct SysinfoCpu {
@@ -104,7 +90,6 @@ export struct SysinfoCpu {
   interrupts_s: float64;
 }
 
-// ---- memory (bytes) --------------------------------------------------------
 export struct SysinfoMem {
   status: int32;
   total: int64;
@@ -123,7 +108,6 @@ export struct SysinfoMem {
   swap_out_s: float64;
 }
 
-// ---- disks -----------------------------------------------------------------
 export struct SysinfoFs {
   device: string;           // "/dev/nvme0n1p2"
   mount: string;            // "/"
@@ -162,7 +146,6 @@ export struct SysinfoDisk {
   n_dev: int32;
 }
 
-// ---- network ---------------------------------------------------------------
 export struct SysinfoAddr {
   family: int32;            // 4 or 6
   addr: string;             // "192.168.1.5", "fe80::1"
@@ -210,7 +193,6 @@ export struct SysinfoNet {
   udp6: int64;
 }
 
-// ---- processes -------------------------------------------------------------
 export struct SysinfoProc {
   pid: int32;
   ppid: int32;
@@ -256,7 +238,6 @@ export struct SysinfoProcs {
   zombies: int32;
 }
 
-// ---- sensors ---------------------------------------------------------------
 export const SYSINFO_SENSOR_TEMP = 1;     // degrees C
 export const SYSINFO_SENSOR_FAN = 2;      // RPM
 export const SYSINFO_SENSOR_VOLT = 3;     // volts
@@ -279,7 +260,6 @@ export struct SysinfoSensors {
   n: int32;
 }
 
-// ---- GPU -------------------------------------------------------------------
 export const SYSINFO_GPU_OTHER = 0;
 export const SYSINFO_GPU_AMD = 1;
 export const SYSINFO_GPU_INTEL = 2;
@@ -307,7 +287,6 @@ export struct SysinfoGpus {
   n: int32;
 }
 
-// ---- battery ---------------------------------------------------------------
 export const SYSINFO_BAT_UNKNOWN = 0;
 export const SYSINFO_BAT_CHARGING = 1;
 export const SYSINFO_BAT_DISCHARGING = 2;
@@ -340,7 +319,6 @@ export struct SysinfoPower {
   n: int32;
 }
 
-// ---- the sampler -----------------------------------------------------------
 export struct Sysinfo {
   what: uint32;             // sections opened
   system: SysinfoSystem;

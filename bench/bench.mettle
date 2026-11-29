@@ -1,5 +1,4 @@
-// Times sysinfo_refresh on this machine: each section alone, then all of
-// them, as the mean of many refreshes. Run with `mbuild bench`.
+// Times each section's refresh, then all of them. Run with `mbuild bench`.
 import "std/io";
 import "std/time";
 import "sysinfo";
