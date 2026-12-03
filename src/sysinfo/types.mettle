@@ -1,4 +1,4 @@
-// Public data of sysinfo: section flags, status codes and one struct per section.
+// public data of sysinfo: section flags, status codes and one struct per section.
 
 export const SYSINFO_SYSTEM = 1;      // host, OS, kernel, uptime, load, users
 export const SYSINFO_CPU = 2;
@@ -24,7 +24,7 @@ export const SYSINFO_E_NOTFOUND = -5;     // no such process or device
 export const SYSINFO_E_PERM = -6;
 export const SYSINFO_E_NOTOPEN = -7;      // sysinfo_open was not called
 
-// Unreadable numbers are SYSINFO_NA, temperatures SYSINFO_NA_TEMP, strings empty.
+// unreadable numbers are SYSINFO_NA, temperatures SYSINFO_NA_TEMP, strings empty.
 export const SYSINFO_NA = -1;
 export const SYSINFO_NA_TEMP = -273.15;
 
@@ -48,7 +48,7 @@ export struct SysinfoSystem {
   procs_total: int32;       // tasks, threads included
 }
 
-// Percent of the last interval. busy is all but idle and iowait; guest counts inside user.
+// percent of the last interval. busy is all but idle and iowait. guest counts inside user.
 export struct SysinfoCpuUsage {
   busy: float64;
   user: float64;
@@ -210,7 +210,7 @@ export struct SysinfoProc {
   start_time: int64;        // Unix seconds
   utime_s: float64;         // CPU time in user mode, seconds
   stime_s: float64;
-  cpu_pct: float64;         // percent of one core; 400 means four busy cores
+  cpu_pct: float64;         // percent of one core, so 400 means four busy cores
   cpu_total_pct: float64;   // percent of the whole machine
   rss: int64;               // bytes
   vms: int64;
@@ -221,7 +221,7 @@ export struct SysinfoProc {
   io_read_bps: float64;
   io_write_bps: float64;
   open_files: int32;        // with SYSINFO_PROC_FILES
-  // The tree, as indexes into SysinfoProcs.list (-1 for none).
+  // the tree, as indexes into SysinfoProcs.list (-1 for none).
   parent: int32;
   first_child: int32;
   next_sibling: int32;

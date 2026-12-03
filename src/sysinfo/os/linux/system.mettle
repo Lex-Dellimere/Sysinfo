@@ -1,4 +1,4 @@
-// System: host, OS, kernel, uptime, load and users from /proc, /etc and /run.
+// system: host, OS, kernel, uptime, load and users from /proc, /etc and /run.
 import "std/mem";
 import "std/fs";
 import "../../types.mettle";
@@ -15,11 +15,12 @@ export struct SysinfoLxSystem {
   fd_hostname: int64;
 }
 
-// Returns an empty view when the key is missing.
+// returns an empty view when the key is missing.
 export fn sysinfo_lx_osrel_value(text: string, key: string) -> string {
   var s: SysinfoLxScan = sysinfo_lx_scan_str(text);
   while (!sysinfo_lx_end(&s)) {
-    if (sysinfo_lx_at(&s, key) && s.i + (int64)key.length < s.n && s.p[s.i + (int64)key.length] == (uint8)61) {
+    if (sysinfo_lx_at(&s, key) && s.i + (int64)key.length < s.n &&
+        s.p[s.i + (int64)key.length] == (uint8)61) {
       s.i = s.i + (int64)key.length + 1;
       var v: string = sysinfo_lx_trim(sysinfo_lx_line(&s));
       var n: int64 = (int64)v.length;
@@ -49,7 +50,7 @@ export fn sysinfo_lx_system_parse_loadavg(out: SysinfoSystem*, text: string) {
   out->procs_total = (int32)sysinfo_lx_u64(&s);
 }
 
-// Counts USER_PROCESS records (384 bytes each on 64-bit glibc; ut_type is the first 16-bit field).
+// counts USER_PROCESS records (384 bytes each on 64-bit glibc, ut_type is the first 16-bit field).
 export fn sysinfo_lx_utmp_users(p: uint8*, n: int64) -> int32 {
   var users: int32 = 0;
   var k: int64 = 0;
@@ -61,8 +62,8 @@ export fn sysinfo_lx_utmp_users(p: uint8*, n: int64) -> int32 {
   return users;
 }
 
-// For systems without utmp. Service-manager and background sessions are skipped, as who(1) does.
-// Returns -1 when the folder is missing.
+// for systems without utmp. service-manager and background sessions are skipped, as who(1) does.
+// returns -1 when the folder is missing.
 fn sysinfo_lx_logind_users(c: SysinfoLxCtx*) -> int32 {
   var dir: SysinfoLxPath;
   sysinfo_lx_path_at(&dir, c->root, "/run/systemd/sessions");
@@ -79,7 +80,10 @@ fn sysinfo_lx_logind_users(c: SysinfoLxCtx*) -> int32 {
     var n: int64 = sysinfo_lx_slurp(sysinfo_lx_path_str(&p), &c->buf2);
     if (n <= 0) { continue; }
     var cls: string = sysinfo_lx_osrel_value(sysinfo_lx_view(c->buf2.p, n), "CLASS");
-    if (sysinfo_lx_starts(cls, "manager") || sysinfo_lx_starts(cls, "background") || sysinfo_lx_eq(cls, "none")) { continue; }
+    if (sysinfo_lx_starts(cls, "manager") || sysinfo_lx_starts(cls, "background") ||
+        sysinfo_lx_eq(cls, "none")) {
+      continue;
+    }
     users = users + 1;
   }
   fs_dir_close(&d);
@@ -113,7 +117,11 @@ fn sysinfo_lx_system_static(st: SysinfoLxSystem*, c: SysinfoLxCtx*, out: Sysinfo
   if (out->os_pretty.length == (uint64)0) { out->os_pretty = out->os_name; }
 }
 
-export fn sysinfo_lx_system_init(st: SysinfoLxSystem*, c: SysinfoLxCtx*, out: SysinfoSystem*) -> int32 {
+export fn sysinfo_lx_system_init(
+  st: SysinfoLxSystem*,
+  c: SysinfoLxCtx*,
+  out: SysinfoSystem*
+) -> int32 {
   var p: SysinfoLxPath;
   st->fd_uptime = sysinfo_lx_open(sysinfo_lx_ctx_path(c, &p, "/proc/uptime"));
   st->fd_loadavg = sysinfo_lx_open(sysinfo_lx_ctx_path(c, &p, "/proc/loadavg"));
@@ -122,20 +130,32 @@ export fn sysinfo_lx_system_init(st: SysinfoLxSystem*, c: SysinfoLxCtx*, out: Sy
   return SYSINFO_OK;
 }
 
-export fn sysinfo_lx_system_refresh(st: SysinfoLxSystem*, c: SysinfoLxCtx*, out: SysinfoSystem*) -> int32 {
+export fn sysinfo_lx_system_refresh(
+  st: SysinfoLxSystem*,
+  c: SysinfoLxCtx*,
+  out: SysinfoSystem*
+) -> int32 {
   var status: int32 = SYSINFO_OK;
   var tmp: uint8[256];
-  // The host name can change, so it is read every refresh.
+  // the host name can change, so it is read every refresh.
   var n: int64 = sysinfo_lx_fd_small(st->fd_hostname, &tmp[0], 256);
   var pool: SysinfoLxPool* = sysinfo_lx_pools_next(&st->pools);
   out->hostname = sysinfo_lx_pool_add_bytes(pool, &tmp[0], n);
   n = sysinfo_lx_fd_small(st->fd_uptime, &tmp[0], 256);
   if (n > 0) { sysinfo_lx_system_parse_uptime(out, sysinfo_lx_view(&tmp[0], n)); }
-  else { out->uptime_s = -1.0; status = SYSINFO_E_IO; }
+  else {
+    out->uptime_s = -1.0;
+    status = SYSINFO_E_IO;
+  }
   out->boot_time = c->boot_time;
   n = sysinfo_lx_fd_small(st->fd_loadavg, &tmp[0], 256);
   if (n > 0) { sysinfo_lx_system_parse_loadavg(out, sysinfo_lx_view(&tmp[0], n)); }
-  else { out->load1 = -1.0; out->load5 = -1.0; out->load15 = -1.0; status = SYSINFO_E_IO; }
+  else {
+    out->load1 = -1.0;
+    out->load5 = -1.0;
+    out->load15 = -1.0;
+    status = SYSINFO_E_IO;
+  }
   var p: SysinfoLxPath;
   n = sysinfo_lx_slurp(sysinfo_lx_ctx_path(c, &p, "/run/utmp"), &c->buf);
   if (n < 0) { n = sysinfo_lx_slurp(sysinfo_lx_ctx_path(c, &p, "/var/run/utmp"), &c->buf); }

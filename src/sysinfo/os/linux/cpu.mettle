@@ -11,8 +11,8 @@ const SYSINFO_LX_NT = 10;   // counters kept per CPU line
 export struct SysinfoLxCpu {
   perm: SysinfoLxPool;
   fd_stat: int64;
-  // Counters from the last refresh. Slot 0 is the whole machine and slot
-  // 1 + n is CPU n. Each slot holds SYSINFO_LX_NT values.
+  // counters from the last refresh. slot 0 is the whole machine and slot
+  // 1 + n is CPU n. each slot holds SYSINFO_LX_NT values.
   prev: uint64*;
   prev_cap: int32;            // slots
   have_prev: bool;
@@ -68,7 +68,7 @@ fn sysinfo_lx_cpu_slots(st: SysinfoLxCpu*, slots: int32) {
   st->prev_cap = c;
 }
 
-// Order: user nice system idle iowait irq softirq steal guest guest_nice.
+// order: user nice system idle iowait irq softirq steal guest guest_nice.
 export fn sysinfo_lx_cpu_usage(now: uint64*, before: uint64*, u: SysinfoCpuUsage*) {
   var d: float64[10];
   var total: float64 = 0.0;
@@ -98,14 +98,20 @@ export fn sysinfo_lx_cpu_usage(now: uint64*, before: uint64*, u: SysinfoCpuUsage
 fn sysinfo_lx_cpu_core_slot(st: SysinfoLxCpu*, out: SysinfoCpu*, idx: int32) -> SysinfoCore* {
   if (idx >= st->cores_cap || out->cores == 0) {
     var c: int32 = st->cores_cap;
-    out->cores = (SysinfoCore*)sysinfo_lx_grow((uint8*)out->cores, &c, idx + 1, sizeof(SysinfoCore));
+    out->cores =
+        (SysinfoCore*)sysinfo_lx_grow((uint8*)out->cores, &c, idx + 1, sizeof(SysinfoCore));
     st->cores_cap = c;
   }
   return &out->cores[idx];
 }
 
 // secs is the time since the last call.
-export fn sysinfo_lx_cpu_parse_stat(st: SysinfoLxCpu*, out: SysinfoCpu*, text: string, secs: float64) {
+export fn sysinfo_lx_cpu_parse_stat(
+  st: SysinfoLxCpu*,
+  out: SysinfoCpu*,
+  text: string,
+  secs: float64
+) {
   var s: SysinfoLxScan = sysinfo_lx_scan_str(text);
   var now: uint64[10];
   var n: int32 = 0;
@@ -115,7 +121,10 @@ export fn sysinfo_lx_cpu_parse_stat(st: SysinfoLxCpu*, out: SysinfoCpu*, text: s
       var cpu: int32 = -1;
       if (s.i < s.n && s.p[s.i] >= (uint8)48 && s.p[s.i] <= (uint8)57) {
         var v: uint64 = sysinfo_lx_u64(&s);
-        if (v > (uint64)65535) { sysinfo_lx_next_line(&s); continue; }
+        if (v > (uint64)65535) {
+          sysinfo_lx_next_line(&s);
+          continue;
+        }
         cpu = (int32)v;
       }
       for k in 0..10 { now[k] = sysinfo_lx_u64(&s); }
@@ -152,14 +161,20 @@ export fn sysinfo_lx_cpu_parse_stat(st: SysinfoLxCpu*, out: SysinfoCpu*, text: s
     }
     sysinfo_lx_next_line(&s);
   }
-  // A CPU that went offline and came back has older counters in its slot;
+  // a CPU that went offline and came back has older counters in its slot, so
   // the usage clamps keep that from showing as junk.
   out->logical = n;
   st->have_prev = true;
 }
 
-// On ARM the vendor comes from the implementer code.
-export fn sysinfo_lx_cpu_parse_cpuinfo(st: SysinfoLxCpu*, out: SysinfoCpu*, text: string, names: bool, freq: bool) {
+// on ARM the vendor comes from the implementer code.
+export fn sysinfo_lx_cpu_parse_cpuinfo(
+  st: SysinfoLxCpu*,
+  out: SysinfoCpu*,
+  text: string,
+  names: bool,
+  freq: bool
+) {
   var s: SysinfoLxScan = sysinfo_lx_scan_str(text);
   var cpu: int32 = -1;
   var implementer: int64 = -1;
@@ -170,13 +185,22 @@ export fn sysinfo_lx_cpu_parse_cpuinfo(st: SysinfoLxCpu*, out: SysinfoCpu*, text
     if (sysinfo_lx_at(&s, "processor")) {
       if (sysinfo_lx_after_colon(&s)) { cpu = (int32)sysinfo_lx_u64(&s); }
     } else if (names && model.length == (uint64)0 && sysinfo_lx_at(&s, "model name")) {
-      if (sysinfo_lx_after_colon(&s)) { model = sysinfo_lx_trim(sysinfo_lx_line(&s)); continue; }
+      if (sysinfo_lx_after_colon(&s)) {
+        model = sysinfo_lx_trim(sysinfo_lx_line(&s));
+        continue;
+      }
     } else if (names && vendor.length == (uint64)0 && sysinfo_lx_at(&s, "vendor_id")) {
-      if (sysinfo_lx_after_colon(&s)) { vendor = sysinfo_lx_trim(sysinfo_lx_line(&s)); continue; }
+      if (sysinfo_lx_after_colon(&s)) {
+        vendor = sysinfo_lx_trim(sysinfo_lx_line(&s));
+        continue;
+      }
     } else if (names && implementer < 0 && sysinfo_lx_at(&s, "CPU implementer")) {
       if (sysinfo_lx_after_colon(&s)) { implementer = (int64)sysinfo_lx_hex(&s); }
     } else if (names && part.length == (uint64)0 && sysinfo_lx_at(&s, "CPU part")) {
-      if (sysinfo_lx_after_colon(&s)) { part = sysinfo_lx_trim(sysinfo_lx_line(&s)); continue; }
+      if (sysinfo_lx_after_colon(&s)) {
+        part = sysinfo_lx_trim(sysinfo_lx_line(&s));
+        continue;
+      }
     } else if (freq && sysinfo_lx_at(&s, "cpu MHz")) {
       if (sysinfo_lx_after_colon(&s) && cpu >= 0) {
         var mhz: float64 = sysinfo_lx_f64(&s);
@@ -207,8 +231,16 @@ export fn sysinfo_lx_cpu_parse_cpuinfo(st: SysinfoLxCpu*, out: SysinfoCpu*, text
     var tmp: uint8[96];
     var k: int64 = 0;
     var pre: string = "CPU part ";
-    for i in 0..pre.length { tmp[k] = (uint8)pre[i]; k = k + 1; }
-    for i in 0..part.length { if (k < 96) { tmp[k] = (uint8)part[i]; k = k + 1; } }
+    for i in 0..pre.length {
+      tmp[k] = (uint8)pre[i];
+      k = k + 1;
+    }
+    for i in 0..part.length {
+      if (k < 96) {
+        tmp[k] = (uint8)part[i];
+        k = k + 1;
+      }
+    }
     model = sysinfo_lx_view(&tmp[0], k);
     out->model = sysinfo_lx_pool_add(&st->perm, model);
   } else {
@@ -261,69 +293,79 @@ fn sysinfo_lx_cpu_find_temps(st: SysinfoLxCpu*, c: SysinfoLxCtx*, out: SysinfoCp
   sysinfo_lx_path_at(&dir, c->root, "/sys/class/hwmon");
   var count: int32 = sysinfo_lx_names(sysinfo_lx_path_str(&dir), "", &names);
   for ci in 0..count {
-      p = dir;
-      sysinfo_lx_path_add(&p, "/");
-      sysinfo_lx_path_add(&p, sysinfo_lx_names_at(&names, ci));
-      var chip: int64 = p.n;
-      sysinfo_lx_path_add(&p, "/name");
-      var nn: int64 = sysinfo_lx_read_small(sysinfo_lx_path_str(&p), &name[0], 64);
-      var intel: bool = sysinfo_lx_name_is(&name[0], nn, "coretemp");
-      var amd: bool = sysinfo_lx_name_is(&name[0], nn, "k10temp") || sysinfo_lx_name_is(&name[0], nn, "zenpower");
-      var arm: bool = sysinfo_lx_name_is(&name[0], nn, "cpu_thermal") || sysinfo_lx_name_is(&name[0], nn, "soc_thermal");
-      if (!intel && !amd && !arm) { continue; }
-      var pkg: int32 = 0;
-      var misses: int32 = 0;
-      var t: int32 = 1;
-      while (t < 256 && misses < 8) {
-        p.n = chip;
-        sysinfo_lx_path_add(&p, "/temp");
-        sysinfo_lx_path_num(&p, (int64)t);
-        var base: int64 = p.n;
-        sysinfo_lx_path_add(&p, "_input");
-        var fd: int64 = sysinfo_lx_open(sysinfo_lx_path_str(&p));
-        if (fd < 0) { misses = misses + 1; t = t + 1; continue; }
-        misses = 0;
-        p.n = base;
-        sysinfo_lx_path_add(&p, "_label");
-        var ln: int64 = sysinfo_lx_read_small(sysinfo_lx_path_str(&p), &lab[0], 64);
-        if (ln < 0) { ln = 0; }
-        var ls: SysinfoLxScan = sysinfo_lx_scan(&lab[0], ln);
-        var used: bool = false;
-        var is_pkg: bool = arm || (amd && (ln == 0 || sysinfo_lx_at(&ls, "Tctl") || sysinfo_lx_at(&ls, "Tdie")))
-          || (intel && (sysinfo_lx_at(&ls, "Package id") || sysinfo_lx_at(&ls, "Physical id")));
-        if (is_pkg) {
-          if (intel) {
-            ls.i = 10;
-            if (sysinfo_lx_at(&ls, "Physical")) { ls.i = 11; }
-            pkg = (int32)sysinfo_lx_u64(&ls);
-          }
-          // Tdie (the real die temperature) wins over Tctl, which may be offset.
-          if (st->fd_pkg_temp < 0 || sysinfo_lx_at(&ls, "Tdie")) {
-            if (st->fd_pkg_temp >= 0) { sysinfo_lx_close(st->fd_pkg_temp); }
-            st->fd_pkg_temp = fd;
-            used = true;
-            p.n = base;
-            sysinfo_lx_path_add(&p, "_crit");
-            var crit: int64 = sysinfo_lx_read_i64(sysinfo_lx_path_str(&p), 0);
-            if (crit <= 0) {
-              p.n = base;
-              sysinfo_lx_path_add(&p, "_max");
-              crit = sysinfo_lx_read_i64(sysinfo_lx_path_str(&p), 0);
-            }
-            if (crit > 0) { out->temp_crit_c = (float64)crit / 1000.0; }
-          }
-        } else if (intel && sysinfo_lx_at(&ls, "Core ") && st->n_t < 256) {
-          ls.i = 5;
-          st->t_key[st->n_t] = pkg * 65536 + (int32)sysinfo_lx_u64(&ls);
-          st->t_fd[st->n_t] = fd;
-          st->n_t = st->n_t + 1;
-          used = true;
-        }
-        if (!used) { sysinfo_lx_close(fd); }
+    p = dir;
+    sysinfo_lx_path_add(&p, "/");
+    sysinfo_lx_path_add(&p, sysinfo_lx_names_at(&names, ci));
+    var chip: int64 = p.n;
+    sysinfo_lx_path_add(&p, "/name");
+    var nn: int64 = sysinfo_lx_read_small(sysinfo_lx_path_str(&p), &name[0], 64);
+    var intel: bool = sysinfo_lx_name_is(&name[0], nn, "coretemp");
+    var amd: bool = sysinfo_lx_name_is(&name[0], nn, "k10temp") ||
+        sysinfo_lx_name_is(&name[0], nn, "zenpower");
+    var arm: bool = sysinfo_lx_name_is(&name[0], nn, "cpu_thermal") ||
+        sysinfo_lx_name_is(&name[0], nn, "soc_thermal");
+    if (!intel && !amd && !arm) { continue; }
+    var pkg: int32 = 0;
+    var misses: int32 = 0;
+    var t: int32 = 1;
+    while (t < 256 && misses < 8) {
+      p.n = chip;
+      sysinfo_lx_path_add(&p, "/temp");
+      sysinfo_lx_path_num(&p, (int64)t);
+      var base: int64 = p.n;
+      sysinfo_lx_path_add(&p, "_input");
+      var fd: int64 = sysinfo_lx_open(sysinfo_lx_path_str(&p));
+      if (fd < 0) {
+        misses = misses + 1;
         t = t + 1;
+        continue;
       }
+      misses = 0;
+      p.n = base;
+      sysinfo_lx_path_add(&p, "_label");
+      var ln: int64 = sysinfo_lx_read_small(sysinfo_lx_path_str(&p), &lab[0], 64);
+      if (ln < 0) { ln = 0; }
+      var ls: SysinfoLxScan = sysinfo_lx_scan(&lab[0], ln);
+      var used: bool = false;
+      var is_pkg: bool = arm ||
+          (amd && (ln == 0 || sysinfo_lx_at(&ls, "Tctl") || sysinfo_lx_at(&ls, "Tdie")))
+        || (intel && (sysinfo_lx_at(&ls, "Package id") || sysinfo_lx_at(&ls, "Physical id")));
+      if (is_pkg) {
+        if (intel) {
+          ls.i = 10;
+          if (sysinfo_lx_at(&ls, "Physical")) { ls.i = 11; }
+          pkg = (int32)sysinfo_lx_u64(&ls);
+        }
+        // tdie (the real die temperature) wins over Tctl, which may be offset.
+        if (st->fd_pkg_temp < 0 || sysinfo_lx_at(&ls, "Tdie")) {
+          if (st->fd_pkg_temp >= 0) { sysinfo_lx_close(st->fd_pkg_temp); }
+          st->fd_pkg_temp = fd;
+          used = true;
+          p.n = base;
+          sysinfo_lx_path_add(&p, "_crit");
+          var crit: int64 = sysinfo_lx_read_i64(sysinfo_lx_path_str(&p), 0);
+          if (crit <= 0) {
+            p.n = base;
+            sysinfo_lx_path_add(&p, "_max");
+            crit = sysinfo_lx_read_i64(sysinfo_lx_path_str(&p), 0);
+          }
+          if (crit > 0) { out->temp_crit_c = (float64)crit / 1000.0; }
+        }
+      } else if (intel && sysinfo_lx_at(&ls, "Core ") && st->n_t < 256) {
+        ls.i = 5;
+        st->t_key[st->n_t] = pkg * 65536 + (int32)sysinfo_lx_u64(&ls);
+        st->t_fd[st->n_t] = fd;
+        st->n_t = st->n_t + 1;
+        used = true;
+      }
+      if (!used) { sysinfo_lx_close(fd); }
+      t = t + 1;
+    }
   }
-  if (st->fd_pkg_temp >= 0) { sysinfo_lx_names_free(&names); return; }
+  if (st->fd_pkg_temp >= 0) {
+    sysinfo_lx_names_free(&names);
+    return;
+  }
   sysinfo_lx_path_at(&dir, c->root, "/sys/class/thermal");
   count = sysinfo_lx_names(sysinfo_lx_path_str(&dir), "thermal_zone", &names);
   for zi in 0..count {
@@ -333,8 +375,10 @@ fn sysinfo_lx_cpu_find_temps(st: SysinfoLxCpu*, c: SysinfoLxCtx*, out: SysinfoCp
     var zone: int64 = p.n;
     sysinfo_lx_path_add(&p, "/type");
     var nn: int64 = sysinfo_lx_read_small(sysinfo_lx_path_str(&p), &name[0], 64);
-    if (sysinfo_lx_name_is(&name[0], nn, "x86_pkg_temp") || sysinfo_lx_name_is(&name[0], nn, "cpu-thermal")
-        || sysinfo_lx_name_is(&name[0], nn, "cpu_thermal") || sysinfo_lx_name_is(&name[0], nn, "soc-thermal")) {
+    if (sysinfo_lx_name_is(&name[0], nn, "x86_pkg_temp") ||
+        sysinfo_lx_name_is(&name[0], nn, "cpu-thermal") ||
+        sysinfo_lx_name_is(&name[0], nn, "cpu_thermal") ||
+        sysinfo_lx_name_is(&name[0], nn, "soc-thermal")) {
       p.n = zone;
       sysinfo_lx_path_add(&p, "/temp");
       st->fd_pkg_temp = sysinfo_lx_open(sysinfo_lx_path_str(&p));
@@ -361,13 +405,19 @@ export fn sysinfo_lx_cpu_init(st: SysinfoLxCpu*, c: SysinfoLxCtx*, out: SysinfoC
   if (n < 0) { n = 0; }
   sysinfo_lx_cpu_parse_cpuinfo(st, out, sysinfo_lx_view(c->buf.p, n), true, false);
   sysinfo_lx_cpu_find_temps(st, c, out);
-  if (st->fd_stat < 0) { out->status = SYSINFO_E_IO; return SYSINFO_E_IO; }
+  if (st->fd_stat < 0) {
+    out->status = SYSINFO_E_IO;
+    return SYSINFO_E_IO;
+  }
   return SYSINFO_OK;
 }
 
 export fn sysinfo_lx_cpu_refresh(st: SysinfoLxCpu*, c: SysinfoLxCtx*, out: SysinfoCpu*) -> int32 {
   var n: int64 = sysinfo_lx_fd_slurp(st->fd_stat, &c->buf);
-  if (n <= 0) { out->status = SYSINFO_E_IO; return SYSINFO_E_IO; }
+  if (n <= 0) {
+    out->status = SYSINFO_E_IO;
+    return SYSINFO_E_IO;
+  }
   var t: int64 = time_mono_ns();
   var secs: float64 = (float64)(t - st->prev_ns) / 1000000000.0;
   st->prev_ns = t;
@@ -407,7 +457,10 @@ export fn sysinfo_lx_cpu_refresh(st: SysinfoLxCpu*, c: SysinfoLxCtx*, out: Sysin
       if (!seen_pkg) { pkgs = pkgs + 1; }
     }
   }
-  if (pairs > 0) { out->physical = pairs; out->packages = pkgs; }
+  if (pairs > 0) {
+    out->physical = pairs;
+    out->packages = pkgs;
+  }
   if (need_info) {
     var p: SysinfoLxPath;
     n = sysinfo_lx_slurp(sysinfo_lx_ctx_path(c, &p, "/proc/cpuinfo"), &c->buf);
@@ -425,8 +478,12 @@ export fn sysinfo_lx_cpu_free(st: SysinfoLxCpu*, out: SysinfoCpu*) {
   for k in 0..st->n_t { sysinfo_lx_close(st->t_fd[k]); }
   if (st->prev != 0) { free(st->prev); }
   if (st->fd_freq != 0) {
-    free(st->fd_freq); free(st->freq_min); free(st->freq_max);
-    free(st->core_id); free(st->pkg_id); free(st->fd_temp);
+    free(st->fd_freq);
+    free(st->freq_min);
+    free(st->freq_max);
+    free(st->core_id);
+    free(st->pkg_id);
+    free(st->fd_temp);
   }
   if (out->cores != 0) { free(out->cores); }
   out->cores = (SysinfoCore*)0;

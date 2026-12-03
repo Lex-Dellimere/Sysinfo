@@ -1,4 +1,4 @@
-// Prints a short report of this machine.
+// prints a short report of this machine.
 import "std/io";
 import "std/time";
 import "std/mem";
@@ -14,22 +14,32 @@ fn main() -> int32 {
   println("{y.hostname}: {y.os_pretty}, kernel {y.kernel_version} ({y.arch})");
   println("up {y.uptime_s} s, load {y.load1} {y.load5} {y.load15}, {y.users} users");
   var c: SysinfoCpu* = &s.cpu;
-  println("cpu: {c.model} [{c.vendor}] {c.logical} logical, {c.physical} physical, busy {c.total.busy}%, pkg {c.pkg_temp_c} C");
+  println(
+    "cpu: {c.model} [{c.vendor}] {c.logical} logical, {c.physical} physical, busy {c.total.busy}%, pkg {c.pkg_temp_c} C"
+  );
   var m: SysinfoMem* = &s.mem;
-  println("mem: {m.used / 1048576} of {m.total / 1048576} MiB used, swap {m.swap_used / 1048576} of {m.swap_total / 1048576} MiB");
+  println(
+    "mem: {m.used / 1048576} of {m.total / 1048576} MiB used, swap {m.swap_used / 1048576} of {m.swap_total / 1048576} MiB"
+  );
   var d: SysinfoDisk* = &s.disk;
   for i in 0..d.n_fs {
     var f: SysinfoFs* = &d.fs[i];
-    println("fs: {f.mount} {f.device} {f.fstype} {f.used / 1048576}/{f.total / 1048576} MiB {f.used_pct}% ro={f.read_only}");
+    println(
+      "fs: {f.mount} {f.device} {f.fstype} {f.used / 1048576}/{f.total / 1048576} MiB {f.used_pct}% ro={f.read_only}"
+    );
   }
   for i in 0..d.n_dev {
     var b: SysinfoBlock* = &d.dev[i];
-    println("dev: {b.name} part={b.partition} r {b.read_bps} B/s w {b.write_bps} B/s busy {b.busy_pct}%");
+    println(
+      "dev: {b.name} part={b.partition} r {b.read_bps} B/s w {b.write_bps} B/s busy {b.busy_pct}%"
+    );
   }
   var nt: SysinfoNet* = &s.net;
   for i in 0..nt.n_ifs {
     var f: SysinfoNetIf* = &nt.ifs[i];
-    println("if: {f.name} #{f.index} {f.mac} mtu {f.mtu} up={f.up} run={f.running} {f.speed_mbps} Mb/s rx {f.rx_bps} B/s tx {f.tx_bps} B/s");
+    println(
+      "if: {f.name} #{f.index} {f.mac} mtu {f.mtu} up={f.up} run={f.running} {f.speed_mbps} Mb/s rx {f.rx_bps} B/s tx {f.tx_bps} B/s"
+    );
     for k in 0..f.n_addrs { println("    {f.addrs[k].addr}/{f.addrs[k].prefix}"); }
   }
   println("sockets: tcp {nt.tcp} tcp6 {nt.tcp6} udp {nt.udp} udp6 {nt.udp6} tw {nt.tcp_time_wait}");
@@ -37,12 +47,16 @@ fn main() -> int32 {
   var idx: int32* = (int32*)malloc((int64)ps.n * 4 + 4);
   for i in 0..ps.n { idx[i] = i; }
   sysinfo_proc_sort(ps, idx, ps.n, SYSINFO_SORT_CPU, true);
-  println("procs: {ps.n}, {ps.threads} threads, {ps.running} running, {ps.zombies} zombies; top by CPU:");
+  println(
+    "procs: {ps.n}, {ps.threads} threads, {ps.running} running, {ps.zombies} zombies; top by CPU:"
+  );
   var top: int32 = 5;
   if (ps.n < top) { top = ps.n; }
   for i in 0..top {
     var q: SysinfoProc* = &ps.list[idx[i]];
-    println("  {q.pid} {q.user} {q.name} cpu {q.cpu_pct}% rss {q.rss / 1024} KiB thr {q.threads} [{q.exe}]");
+    println(
+      "  {q.pid} {q.user} {q.name} cpu {q.cpu_pct}% rss {q.rss / 1024} KiB thr {q.threads} [{q.exe}]"
+    );
   }
   free(idx);
   for i in 0..s.sensors.n {
@@ -51,12 +65,16 @@ fn main() -> int32 {
   }
   for i in 0..s.gpus.n {
     var g: SysinfoGpu* = &s.gpus.list[i];
-    println("gpu: {g.vendor_name} {g.name} [{g.driver} {g.pci_slot}] util {g.util_pct}% vram {g.mem_used / 1048576}/{g.mem_total / 1048576} MiB {g.temp_c} C {g.power_w} W core {g.clock_core_mhz} MHz mem {g.clock_mem_mhz} MHz");
+    println(
+      "gpu: {g.vendor_name} {g.name} [{g.driver} {g.pci_slot}] util {g.util_pct}% vram {g.mem_used / 1048576}/{g.mem_total / 1048576} MiB {g.temp_c} C {g.power_w} W core {g.clock_core_mhz} MHz mem {g.clock_mem_mhz} MHz"
+    );
   }
   println("power: ac {s.power.ac_online}");
   for i in 0..s.power.n {
     var b: SysinfoBattery* = &s.power.list[i];
-    println("battery: {b.name} {b.capacity_pct}% status {b.status} rate {b.rate_w} W health {b.health_pct}% cycles {b.cycles}");
+    println(
+      "battery: {b.name} {b.capacity_pct}% status {b.status} rate {b.rate_w} W health {b.health_pct}% cycles {b.cycles}"
+    );
   }
   sysinfo_close(&s);
   return 0;

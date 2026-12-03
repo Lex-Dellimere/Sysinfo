@@ -1,9 +1,12 @@
-// Project file for sysinfo.
+// project file for sysinfo.
 import "mbuild/api";
 
 fn project() {
   mb_package("sysinfo", "0.1.1");
-  mb_meta("description", "system information for Mettle: CPU, memory, disks, network, processes, sensors, GPUs and batteries");
+  mb_meta(
+    "description",
+    "system information for Mettle: CPU, memory, disks, network, processes, sensors, GPUs and batteries"
+  );
   mb_meta("license", "Apache-2.0");
   mb_meta("repository", "https://github.com/Lex-Dellimere/Sysinfo");
   mb_import_root("src");

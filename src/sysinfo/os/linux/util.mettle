@@ -3,7 +3,11 @@ import "std/mem";
 import "std/file";
 import "std/fs";
 
-export struct SysinfoLxBuf { p: uint8*; cap: int64; n: int64; }
+export struct SysinfoLxBuf {
+  p: uint8*;
+  cap: int64;
+  n: int64;
+}
 
 export fn sysinfo_lx_buf_init(b: SysinfoLxBuf*, cap: int64) {
   b->p = (uint8*)malloc(cap);
@@ -28,8 +32,8 @@ fn sysinfo_lx_buf_grow(b: SysinfoLxBuf*) {
   b->cap = cap;
 }
 
-// Re-reads from offset 0, which works for kept-open procfs and sysfs files.
-// Returns the length or a negative error.
+// re-reads from offset 0, which works for kept-open procfs and sysfs files.
+// returns the length or a negative error.
 export fn sysinfo_lx_fd_slurp(fd: int64, b: SysinfoLxBuf*) -> int64 {
   b->n = 0;
   if (b->cap == 0) { sysinfo_lx_buf_grow(b); }
@@ -46,7 +50,7 @@ export fn sysinfo_lx_fd_slurp(fd: int64, b: SysinfoLxBuf*) -> int64 {
   return b->n;
 }
 
-// Returns the descriptor or a negative error.
+// returns the descriptor or a negative error.
 export fn sysinfo_lx_open(path: string) -> int64 {
   return file_open(path, FILE_READ);
 }
@@ -55,7 +59,7 @@ export fn sysinfo_lx_close(fd: int64) {
   if (fd >= 0) { file_close(fd); }
 }
 
-// Returns the length or a negative error.
+// returns the length or a negative error.
 export fn sysinfo_lx_slurp(path: string, b: SysinfoLxBuf*) -> int64 {
   b->n = 0;
   var fd: int64 = file_open(path, FILE_READ);
@@ -65,7 +69,7 @@ export fn sysinfo_lx_slurp(path: string, b: SysinfoLxBuf*) -> int64 {
   return r;
 }
 
-// Strips the trailing newline. Returns the length or a negative error.
+// strips the trailing newline. returns the length or a negative error.
 export fn sysinfo_lx_read_small(path: string, buf: uint8*, cap: int64) -> int64 {
   var fd: int64 = file_open(path, FILE_READ);
   if (fd < 0) { return fd; }
@@ -104,7 +108,7 @@ export fn sysinfo_lx_parse_i64(buf: uint8*, n: int64, ok: bool*) -> int64 {
   return v;
 }
 
-// Returns fallback when the file is missing or holds no number.
+// returns fallback when the file is missing or holds no number.
 export fn sysinfo_lx_read_i64(path: string, fallback: int64) -> int64 {
   var tmp: uint8[64];
   var n: int64 = sysinfo_lx_read_small(path, &tmp[0], 64);
@@ -168,7 +172,11 @@ export fn sysinfo_lx_base(s: string) -> string {
   return sysinfo_lx_view(s.chars + k, n - k);
 }
 
-export struct SysinfoLxScan { p: uint8*; n: int64; i: int64; }
+export struct SysinfoLxScan {
+  p: uint8*;
+  n: int64;
+  i: int64;
+}
 
 export fn sysinfo_lx_scan(p: uint8*, n: int64) -> SysinfoLxScan {
   var s: SysinfoLxScan;
@@ -206,7 +214,10 @@ export fn sysinfo_lx_u64(s: SysinfoLxScan*) -> uint64 {
 export fn sysinfo_lx_i64(s: SysinfoLxScan*) -> int64 {
   sysinfo_lx_skip(s);
   var neg: bool = false;
-  if (s->i < s->n && s->p[s->i] == (uint8)45) { neg = true; s->i = s->i + 1; }
+  if (s->i < s->n && s->p[s->i] == (uint8)45) {
+    neg = true;
+    s->i = s->i + 1;
+  }
   var v: int64 = (int64)sysinfo_lx_u64(s);
   if (neg) { return -v; }
   return v;
@@ -215,7 +226,10 @@ export fn sysinfo_lx_i64(s: SysinfoLxScan*) -> int64 {
 export fn sysinfo_lx_f64(s: SysinfoLxScan*) -> float64 {
   sysinfo_lx_skip(s);
   var neg: bool = false;
-  if (s->i < s->n && s->p[s->i] == (uint8)45) { neg = true; s->i = s->i + 1; }
+  if (s->i < s->n && s->p[s->i] == (uint8)45) {
+    neg = true;
+    s->i = s->i + 1;
+  }
   var v: float64 = (float64)sysinfo_lx_u64(s);
   if (s->i < s->n && s->p[s->i] == (uint8)46) {
     s->i = s->i + 1;
@@ -234,7 +248,8 @@ export fn sysinfo_lx_f64(s: SysinfoLxScan*) -> float64 {
 
 export fn sysinfo_lx_hex(s: SysinfoLxScan*) -> uint64 {
   sysinfo_lx_skip(s);
-  if (s->i + 1 < s->n && s->p[s->i] == (uint8)48 && (s->p[s->i + 1] == (uint8)120 || s->p[s->i + 1] == (uint8)88)) {
+  if (s->i + 1 < s->n && s->p[s->i] == (uint8)48 &&
+      (s->p[s->i + 1] == (uint8)120 || s->p[s->i + 1] == (uint8)88)) {
     s->i = s->i + 2;
   }
   var v: uint64 = (uint64)0;
@@ -276,7 +291,10 @@ export fn sysinfo_lx_next_line(s: SysinfoLxScan*) {
 }
 
 export fn sysinfo_lx_eat(s: SysinfoLxScan*, c: uint8) -> bool {
-  if (s->i < s->n && s->p[s->i] == c) { s->i = s->i + 1; return true; }
+  if (s->i < s->n && s->p[s->i] == c) {
+    s->i = s->i + 1;
+    return true;
+  }
   return false;
 }
 
@@ -288,7 +306,7 @@ export fn sysinfo_lx_at(s: SysinfoLxScan*, t: string) -> bool {
   return true;
 }
 
-// Returns false if the line has no ':'.
+// returns false if the line has no ':'.
 export fn sysinfo_lx_after_colon(s: SysinfoLxScan*) -> bool {
   while (s->i < s->n && s->p[s->i] != (uint8)58 && s->p[s->i] != (uint8)10) { s->i = s->i + 1; }
   if (!sysinfo_lx_eat(s, (uint8)58)) { return false; }
@@ -304,8 +322,11 @@ export fn sysinfo_lx_trim(t: string) -> string {
   return sysinfo_lx_view(t.chars + a, b - a);
 }
 
-// Long paths are cut.
-export struct SysinfoLxPath { b: uint8[512]; n: int64; }
+// long paths are cut.
+export struct SysinfoLxPath {
+  b: uint8[512];
+  n: int64;
+}
 
 export fn sysinfo_lx_path_reset(p: SysinfoLxPath*) { p->n = 0; }
 
@@ -333,27 +354,42 @@ export fn sysinfo_lx_path_at(p: SysinfoLxPath*, root: string, rest: string) {
   sysinfo_lx_path_add(p, rest);
 }
 
-// Returns the length (at most 20).
+// returns the length (at most 20).
 export fn sysinfo_lx_fmt_i64(out: uint8*, v: int64) -> int64 {
   var tmp: uint8[24];
   var k: int32 = 0;
   var neg: bool = v < 0;
   var x: uint64 = (uint64)v;
   if (neg) { x = (uint64)0 - (uint64)v; }
-  if (x == (uint64)0) { tmp[0] = (uint8)48; k = 1; }
+  if (x == (uint64)0) {
+    tmp[0] = (uint8)48;
+    k = 1;
+  }
   while (x > (uint64)0) {
     tmp[k] = (uint8)((uint64)48 + x % (uint64)10);
     x = x / (uint64)10;
     k = k + 1;
   }
   var n: int64 = 0;
-  if (neg) { out[0] = (uint8)45; n = 1; }
-  while (k > 0) { k = k - 1; out[n] = tmp[k]; n = n + 1; }
+  if (neg) {
+    out[0] = (uint8)45;
+    n = 1;
+  }
+  while (k > 0) {
+    k = k - 1;
+    out[n] = tmp[k];
+    n = n + 1;
+  }
   return n;
 }
 
-// Chunks never move, so views stay valid until reset.
-export struct SysinfoLxPool { head: uint8*; cur: uint8*; cap: int64; used: int64; }
+// chunks never move, so views stay valid until reset.
+export struct SysinfoLxPool {
+  head: uint8*;
+  cur: uint8*;
+  cap: int64;
+  used: int64;
+}
 
 export fn sysinfo_lx_pool_add_bytes(pool: SysinfoLxPool*, p: uint8*, n: int64) -> string {
   if (n <= 0) { return sysinfo_lx_view(p, 0); }
@@ -401,10 +437,14 @@ export fn sysinfo_lx_pool_free(pool: SysinfoLxPool*) {
   pool->used = 0;
 }
 
-// Two pools used in turn, so views from the last refresh stay valid one refresh longer.
-export struct SysinfoLxPools { a: SysinfoLxPool; b: SysinfoLxPool; flip: int32; }
+// two pools used in turn, so views from the last refresh stay valid one refresh longer.
+export struct SysinfoLxPools {
+  a: SysinfoLxPool;
+  b: SysinfoLxPool;
+  flip: int32;
+}
 
-// Switches to the other pool and empties it; returns it.
+// switches to the other pool, empties it and returns it.
 export fn sysinfo_lx_pools_next(pp: SysinfoLxPools*) -> SysinfoLxPool* {
   pp->flip = 1 - pp->flip;
   var p: SysinfoLxPool* = &pp->a;
@@ -418,7 +458,7 @@ export fn sysinfo_lx_pools_free(pp: SysinfoLxPools*) {
   sysinfo_lx_pool_free(&pp->b);
 }
 
-// New space is zeroed. Returns the possibly new array; *cap is updated.
+// new space is zeroed. returns the possibly new array and updates *cap.
 export fn sysinfo_lx_grow(arr: uint8*, cap: int32*, need: int32, elem: int64) -> uint8* {
   if (need <= *cap && arr != 0) { return arr; }
   var nc: int32 = *cap * 2;
@@ -434,7 +474,7 @@ export fn sysinfo_lx_grow(arr: uint8*, cap: int32*, need: int32, elem: int64) ->
   return p;
 }
 
-// A counter that went backwards (reset or wrap) gives 0.
+// a counter that went backwards (reset or wrap) gives 0.
 export fn sysinfo_lx_rate(now: int64, before: int64, secs: float64) -> float64 {
   if (secs <= 0.0 || now < before) { return 0.0; }
   return (float64)(now - before) / secs;
@@ -442,7 +482,7 @@ export fn sysinfo_lx_rate(now: int64, before: int64, secs: float64) -> float64 {
 
 export fn sysinfo_lx_fs_exists(path: string) -> bool { return fs_exists(path); }
 
-// Sorted so that hwmon2 comes before hwmon10. The buffers are reused between calls.
+// sorted so that hwmon2 comes before hwmon10. the buffers are reused between calls.
 export struct SysinfoLxNames {
   text: SysinfoLxBuf;
   off: int64*;              // start of each name in text
@@ -452,7 +492,7 @@ export struct SysinfoLxNames {
   cap: int32;
 }
 
-// Digit runs compare as numbers.
+// digit runs compare as numbers.
 export fn sysinfo_lx_natcmp(a: string, b: string) -> int32 {
   var i: int64 = 0;
   var j: int64 = 0;
@@ -466,8 +506,14 @@ export fn sysinfo_lx_natcmp(a: string, b: string) -> int32 {
     if (da && db) {
       var x: uint64 = (uint64)0;
       var y: uint64 = (uint64)0;
-      while (i < na && a[i] >= '0' && a[i] <= '9') { x = x * (uint64)10 + (uint64)((int32)a[i] - 48); i = i + 1; }
-      while (j < nb && b[j] >= '0' && b[j] <= '9') { y = y * (uint64)10 + (uint64)((int32)b[j] - 48); j = j + 1; }
+      while (i < na && a[i] >= '0' && a[i] <= '9') {
+        x = x * (uint64)10 + (uint64)((int32)a[i] - 48);
+        i = i + 1;
+      }
+      while (j < nb && b[j] >= '0' && b[j] <= '9') {
+        y = y * (uint64)10 + (uint64)((int32)b[j] - 48);
+        j = j + 1;
+      }
       if (x < y) { return -1; }
       if (x > y) { return 1; }
       continue;
@@ -487,7 +533,7 @@ export fn sysinfo_lx_names_at(l: SysinfoLxNames*, i: int32) -> string {
   return sysinfo_lx_view(l->text.p + l->off[k], (int64)l->len[k]);
 }
 
-// Only names starting with prefix. Returns the count, or -1 when the directory cannot be opened.
+// only names starting with prefix. returns the count, or -1 when the directory cannot be opened.
 export fn sysinfo_lx_names(path: string, prefix: string, l: SysinfoLxNames*) -> int32 {
   l->n = 0;
   l->text.n = 0;
@@ -521,7 +567,9 @@ export fn sysinfo_lx_names(path: string, prefix: string, l: SysinfoLxNames*) -> 
     var j: int32 = i;
     while (j > 0) {
       var o: int32 = l->order[j - 1];
-      if (sysinfo_lx_natcmp(sysinfo_lx_view(l->text.p + l->off[o], (int64)l->len[o]), key) <= 0) { break; }
+      if (sysinfo_lx_natcmp(sysinfo_lx_view(l->text.p + l->off[o], (int64)l->len[o]), key) <= 0) {
+        break;
+      }
       l->order[j] = o;
       j = j - 1;
     }
@@ -532,7 +580,11 @@ export fn sysinfo_lx_names(path: string, prefix: string, l: SysinfoLxNames*) -> 
 
 export fn sysinfo_lx_names_free(l: SysinfoLxNames*) {
   sysinfo_lx_buf_free(&l->text);
-  if (l->off != 0) { free(l->off); free(l->len); free(l->order); }
+  if (l->off != 0) {
+    free(l->off);
+    free(l->len);
+    free(l->order);
+  }
   l->off = (int64*)0;
   l->n = 0;
   l->cap = 0;

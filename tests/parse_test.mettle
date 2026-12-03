@@ -1,4 +1,4 @@
-// Parsers on fixed input: RFC 5952 IPv6 examples, rtnetlink messages, nvidia-smi CSV, pci.ids.
+// parsers on fixed input: RFC 5952 IPv6 examples, rtnetlink messages, nvidia-smi CSV, pci.ids.
 import "std/io";
 import "std/mem";
 import "sysinfo";
@@ -10,7 +10,9 @@ fn hexval(c: uint8) -> int32 {
 }
 
 fn bytes16(hex: string, out: uint8*) {
-  for k in 0..16 { out[k] = (uint8)(hexval((uint8)hex[2 * k]) * 16 + hexval((uint8)hex[2 * k + 1])); }
+  for k in 0..16 {
+    out[k] = (uint8)(hexval((uint8)hex[2 * k]) * 16 + hexval((uint8)hex[2 * k + 1]));
+  }
 }
 
 fn v6(hex: string, want: string) {
@@ -25,7 +27,8 @@ fn ipv6() {
   v6("20010db8000000000000000000000001", "2001:db8::1");
   v6("20010db8000000010001000100010001", "2001:db8:0:1:1:1:1:1");    // 4.2.2: one zero group stays
   v6("20010000000000010000000000000001", "2001:0:0:1::1");            // 4.2.3: the longer run
-  v6("20010db8000000000001000000000001", "2001:db8::1:0:0:1");        // 4.2.3: first of two equal runs
+  // 4.2.3: first of two equal runs
+  v6("20010db8000000000001000000000001", "2001:db8::1:0:0:1");
   v6("20010db8000000010000000000000001", "2001:db8:0:1::1");
   v6("00000000000000000000000000000000", "::");
   v6("00000000000000000000000000000001", "::1");
@@ -41,7 +44,15 @@ fn ipv6() {
   t_eq("ipv4", sysinfo_lx_view(&out[0], n), "192.168.1.255");
 }
 
-fn nl_msg(p: uint8*, fam: int32, prefix: int32, index: int32, attr: int32, addr: uint8*, alen: int32) -> int64 {
+fn nl_msg(
+  p: uint8*,
+  fam: int32,
+  prefix: int32,
+  index: int32,
+  attr: int32,
+  addr: uint8*,
+  alen: int32
+) -> int64 {
   var len: int32 = 16 + 8 + 4 + alen;
   memset(p, 0, (int64)((len + 3) & ~3));
   *((uint32*)p) = (uint32)len;
@@ -169,8 +180,16 @@ fn helpers() {
   var scale: float64 = 0.0;
   var idx: int32 = 0;
   var pre: int32 = 0;
-  t_ok("hwmon temp", sysinfo_lx_hwmon_input("temp12_input", &kind, &scale, &idx, &pre) && idx == 12 && kind == SYSINFO_SENSOR_TEMP);
-  t_ok("hwmon avg", sysinfo_lx_hwmon_input("power1_average", &kind, &scale, &idx, &pre) && kind == SYSINFO_SENSOR_POWER);
+  t_ok(
+    "hwmon temp",
+    sysinfo_lx_hwmon_input("temp12_input", &kind, &scale, &idx, &pre) &&
+    idx == 12 && kind == SYSINFO_SENSOR_TEMP
+  );
+  t_ok(
+    "hwmon avg",
+    sysinfo_lx_hwmon_input("power1_average", &kind, &scale, &idx, &pre) &&
+    kind == SYSINFO_SENSOR_POWER
+  );
   t_ok("hwmon label", !sysinfo_lx_hwmon_input("temp1_label", &kind, &scale, &idx, &pre));
   t_ok("hwmon pwm", !sysinfo_lx_hwmon_input("pwm1", &kind, &scale, &idx, &pre));
   t_ok("hwmon no index", !sysinfo_lx_hwmon_input("temp_input", &kind, &scale, &idx, &pre));
@@ -188,7 +207,16 @@ fn helpers() {
   var p: SysinfoProc;
   var name: string;
   var ticks: int64 = 0;
-  t_ok("stat parses", sysinfo_lx_parse_pid_stat("9 (a) b) c) T 3 0 0 0 0 0 0 0 0 0 7 8 0 0 25 5 3 0 99 4096 2 0", &p, &name, &ticks, 4096));
+  t_ok(
+    "stat parses",
+    sysinfo_lx_parse_pid_stat(
+      "9 (a) b) c) T 3 0 0 0 0 0 0 0 0 0 7 8 0 0 25 5 3 0 99 4096 2 0",
+      &p,
+      &name,
+      &ticks,
+      4096
+    )
+  );
   t_eq("stat name", name, "a) b) c");
   t_ok("stat state", p.state == (uint8)84);
   t_int("stat ppid", (int64)p.ppid, 3);

@@ -1,6 +1,6 @@
-// Batteries and mains power from /sys/class/power_supply.
+// batteries and mains power from /sys/class/power_supply.
 
-// Raw values are in micro units; with only charge given, energy is charge times voltage.
+// raw values are in micro units. with only charge given, energy is charge times voltage.
 import "std/mem";
 import "../../types.mettle";
 import "util.mettle";
@@ -18,7 +18,13 @@ fn sysinfo_lx_ps_i64(p: SysinfoLxPath*, base: int64, file: string) -> int64 {
   return sysinfo_lx_read_i64(sysinfo_lx_path_str(p), -1);
 }
 
-fn sysinfo_lx_ps_str(p: SysinfoLxPath*, base: int64, file: string, buf: uint8*, cap: int64) -> string {
+fn sysinfo_lx_ps_str(
+  p: SysinfoLxPath*,
+  base: int64,
+  file: string,
+  buf: uint8*,
+  cap: int64
+) -> string {
   p->n = base;
   sysinfo_lx_path_add(p, file);
   var n: int64 = sysinfo_lx_read_small(sysinfo_lx_path_str(p), buf, cap);
@@ -39,9 +45,11 @@ fn sysinfo_lx_bat_read(pool: SysinfoLxPool*, p: SysinfoLxPath*, b: SysinfoBatter
   var present: int64 = sysinfo_lx_ps_i64(p, base, "/present");
   b->present = present != 0;
   b->status = sysinfo_lx_bat_status(sysinfo_lx_ps_str(p, base, "/status", &tmp[0], 128));
-  b->technology = sysinfo_lx_pool_add(pool, sysinfo_lx_ps_str(p, base, "/technology", &tmp[0], 128));
+  b->technology =
+      sysinfo_lx_pool_add(pool, sysinfo_lx_ps_str(p, base, "/technology", &tmp[0], 128));
   b->model = sysinfo_lx_pool_add(pool, sysinfo_lx_ps_str(p, base, "/model_name", &tmp[0], 128));
-  b->manufacturer = sysinfo_lx_pool_add(pool, sysinfo_lx_ps_str(p, base, "/manufacturer", &tmp[0], 128));
+  b->manufacturer =
+      sysinfo_lx_pool_add(pool, sysinfo_lx_ps_str(p, base, "/manufacturer", &tmp[0], 128));
   var uv: int64 = sysinfo_lx_ps_i64(p, base, "/voltage_now");
   var vdesign: int64 = sysinfo_lx_ps_i64(p, base, "/voltage_min_design");
   var volts: float64 = -1.0;
@@ -68,7 +76,7 @@ fn sysinfo_lx_bat_read(pool: SysinfoLxPool*, p: SysinfoLxPath*, b: SysinfoBatter
     if (full >= 0) { b->energy_full_wh = (float64)full * mult; }
     if (design >= 0) { b->energy_design_wh = (float64)design * mult; }
   }
-  // rate in W, from power_now or current times voltage; the sign of
+  // rate in W, from power_now or current times voltage. the sign of
   // current_now differs between drivers, so it is dropped
   var pw: int64 = sysinfo_lx_ps_i64(p, base, "/power_now");
   b->rate_w = -1.0;
@@ -84,14 +92,20 @@ fn sysinfo_lx_bat_read(pool: SysinfoLxPool*, p: SysinfoLxPath*, b: SysinfoBatter
   var cap: int64 = sysinfo_lx_ps_i64(p, base, "/capacity");
   b->capacity_pct = -1.0;
   if (cap >= 0) { b->capacity_pct = (float64)cap; }
-  else if (b->energy_wh >= 0.0 && b->energy_full_wh > 0.0) { b->capacity_pct = b->energy_wh * 100.0 / b->energy_full_wh; }
+  else if (b->energy_wh >= 0.0 && b->energy_full_wh > 0.0) {
+    b->capacity_pct = b->energy_wh * 100.0 / b->energy_full_wh;
+  }
   b->health_pct = -1.0;
-  if (b->energy_full_wh > 0.0 && b->energy_design_wh > 0.0) { b->health_pct = b->energy_full_wh * 100.0 / b->energy_design_wh; }
+  if (b->energy_full_wh > 0.0 && b->energy_design_wh > 0.0) {
+    b->health_pct = b->energy_full_wh * 100.0 / b->energy_design_wh;
+  }
   b->cycles = (int32)sysinfo_lx_ps_i64(p, base, "/cycle_count");
   b->time_to_empty_s = -1.0;
   b->time_to_full_s = -1.0;
   if (b->rate_w > 0.0 && b->energy_wh >= 0.0) {
-    if (b->status == SYSINFO_BAT_DISCHARGING) { b->time_to_empty_s = b->energy_wh / b->rate_w * 3600.0; }
+    if (b->status == SYSINFO_BAT_DISCHARGING) {
+      b->time_to_empty_s = b->energy_wh / b->rate_w * 3600.0;
+    }
     if (b->status == SYSINFO_BAT_CHARGING && b->energy_full_wh > b->energy_wh) {
       b->time_to_full_s = (b->energy_full_wh - b->energy_wh) / b->rate_w * 3600.0;
     }
@@ -99,11 +113,19 @@ fn sysinfo_lx_bat_read(pool: SysinfoLxPool*, p: SysinfoLxPath*, b: SysinfoBatter
   p->n = base;
 }
 
-export fn sysinfo_lx_battery_init(st: SysinfoLxBattery*, c: SysinfoLxCtx*, out: SysinfoPower*) -> int32 {
+export fn sysinfo_lx_battery_init(
+  st: SysinfoLxBattery*,
+  c: SysinfoLxCtx*,
+  out: SysinfoPower*
+) -> int32 {
   return SYSINFO_OK;
 }
 
-export fn sysinfo_lx_battery_refresh(st: SysinfoLxBattery*, c: SysinfoLxCtx*, out: SysinfoPower*) -> int32 {
+export fn sysinfo_lx_battery_refresh(
+  st: SysinfoLxBattery*,
+  c: SysinfoLxCtx*,
+  out: SysinfoPower*
+) -> int32 {
   var pool: SysinfoLxPool* = sysinfo_lx_pools_next(&st->pools);
   var dir: SysinfoLxPath;
   sysinfo_lx_path_at(&dir, c->root, "/sys/class/power_supply");
@@ -125,12 +147,17 @@ export fn sysinfo_lx_battery_refresh(st: SysinfoLxBattery*, c: SysinfoLxCtx*, ou
       continue;
     }
     if (!sysinfo_lx_eq(typ, "Battery")) { continue; }
-    // batteries of mice and headsets say scope Device; they are not ours
+    // batteries of mice and headsets say scope Device, and they are not ours
     if (sysinfo_lx_eq(sysinfo_lx_ps_str(&p, base, "/scope", &tmp[0], 64), "Device")) { continue; }
     p.n = base;
     if (out->n >= st->cap || out->list == 0) {
       var cc: int32 = st->cap;
-      out->list = (SysinfoBattery*)sysinfo_lx_grow((uint8*)out->list, &cc, out->n + 1, sizeof(SysinfoBattery));
+      out->list = (SysinfoBattery*)sysinfo_lx_grow(
+        (uint8*)out->list,
+        &cc,
+        out->n + 1,
+        sizeof(SysinfoBattery)
+      );
       st->cap = cc;
     }
     var b: SysinfoBattery* = &out->list[out->n];

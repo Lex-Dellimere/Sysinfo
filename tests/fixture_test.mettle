@@ -1,4 +1,5 @@
-// Every section read from tests/fixtures/linux, checked against the values tools/make_fixtures.py wrote.
+// every section read from tests/fixtures/linux, checked against the values tools/make_fixtures.py
+// wrote.
 import "std/io";
 import "sysinfo";
 import "tutil";
@@ -220,7 +221,11 @@ fn procs(s: Sysinfo*) {
   t_int("sort name 1", (int64)p->list[idx[1]].pid, 42);
   t_int("sort bad index", (int64)sysinfo_proc_sort(p, &kids[0], 1, 0, false), 0);
   idx[0] = 99;
-  t_int("sort rejects junk", (int64)sysinfo_proc_sort(p, &idx[0], 2, 0, false), (int64)SYSINFO_E_INVALID);
+  t_int(
+    "sort rejects junk",
+    (int64)sysinfo_proc_sort(p, &idx[0], 2, 0, false),
+    (int64)SYSINFO_E_INVALID
+  );
 }
 
 fn sensors(s: Sysinfo*) {
@@ -321,7 +326,8 @@ fn power(s: Sysinfo*) {
 
 fn main() -> int32 {
   var s: Sysinfo;
-  var what: uint32 = (uint32)(SYSINFO_ALL | SYSINFO_PROC_IO | SYSINFO_PROC_FILES | SYSINFO_PROC_SHARED);
+  var what: uint32 =
+      (uint32)(SYSINFO_ALL | SYSINFO_PROC_IO | SYSINFO_PROC_FILES | SYSINFO_PROC_SHARED);
   var r: int32 = sysinfo_open_at(&s, what, ROOT);
   t_int("open", (int64)r, 0);
   system(&s);
@@ -336,7 +342,11 @@ fn main() -> int32 {
   t_int("refresh", (int64)sysinfo_refresh(&s, what), 0);
   t_near("busy still 0", s.cpu.total.busy, 0.0);
   t_near("rx rate 0", s.net.ifs[1].rx_bps, 0.0);
-  t_eq("strings live after refresh", sysinfo_proc_find(&s.procs, 43)->cmdline, "/opt/app/bin/my-weird-app --flag x");
+  t_eq(
+    "strings live after refresh",
+    sysinfo_proc_find(&s.procs, 43)->cmdline,
+    "/opt/app/bin/my-weird-app --flag x"
+  );
   procs(&s);
   mem(&s);
   sysinfo_close(&s);

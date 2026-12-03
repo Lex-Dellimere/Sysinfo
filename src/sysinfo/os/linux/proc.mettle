@@ -1,4 +1,4 @@
-// Processes from /proc/<pid>, matched between refreshes by pid and start time.
+// processes from /proc/<pid>, matched between refreshes by pid and start time.
 import "std/mem";
 import "std/fs";
 import "std/time";
@@ -6,9 +6,16 @@ import "../../types.mettle";
 import "util.mettle";
 import "ctx.mettle";
 
-struct SysinfoLxIdName { id: int32; name: string; }
+struct SysinfoLxIdName {
+  id: int32;
+  name: string;
+}
 
-struct SysinfoLxProcPrev { ticks: int64; io_r: int64; io_w: int64; }
+struct SysinfoLxProcPrev {
+  ticks: int64;
+  io_r: int64;
+  io_w: int64;
+}
 
 export struct SysinfoLxProc {
   pools: SysinfoLxPools;
@@ -47,7 +54,11 @@ fn sysinfo_lx_load_ids(pool: SysinfoLxPool*, text: string, n_out: int32*) -> Sys
     var f2: int64 = -1;
     for k in 0..line.length {
       if (line[k] == ':') {
-        if (f0 < 0) { f0 = (int64)k; } else if (f1 < 0) { f1 = (int64)k; } else if (f2 < 0) { f2 = (int64)k; }
+        if (f0 < 0) {
+          f0 = (int64)k;
+        } else if (f1 < 0) {
+          f1 = (int64)k;
+        } else if (f2 < 0) { f2 = (int64)k; }
       }
     }
     if (f2 < 0 || f0 <= 0 || line[0] == '#') { continue; }
@@ -55,12 +66,15 @@ fn sysinfo_lx_load_ids(pool: SysinfoLxPool*, text: string, n_out: int32*) -> Sys
     var id: int64 = sysinfo_lx_parse_i64(line.chars + f1 + 1, f2 - f1 - 1, &ok);
     if (!ok || id < 0) { continue; }
     list = (SysinfoLxIdName*)sysinfo_lx_grow((uint8*)list, &cap, n + 1, sizeof(SysinfoLxIdName));
-    // insertion keeps the table sorted; the first entry for an id wins
+    // insertion keeps the table sorted, and the first entry for an id wins
     var at: int32 = n;
     while (at > 0 && list[at - 1].id > (int32)id) { at = at - 1; }
     if (at > 0 && list[at - 1].id == (int32)id) { continue; }
     var j: int32 = n;
-    while (j > at) { list[j] = list[j - 1]; j = j - 1; }
+    while (j > at) {
+      list[j] = list[j - 1];
+      j = j - 1;
+    }
     list[at].id = (int32)id;
     list[at].name = sysinfo_lx_pool_add_bytes(pool, line.chars, f0);
     n = n + 1;
@@ -75,12 +89,21 @@ fn sysinfo_lx_id_name(list: SysinfoLxIdName*, n: int32, id: int32) -> string {
   while (lo <= hi) {
     var mid: int32 = (lo + hi) / 2;
     if (list[mid].id == id) { return list[mid].name; }
-    if (list[mid].id < id) { lo = mid + 1; } else { hi = mid - 1; }
+    if (list[mid].id < id) {
+      lo = mid + 1;
+    } else {
+      hi = mid - 1;
+    }
   }
   return sysinfo_lx_view((uint8*)0, 0);
 }
 
-fn sysinfo_lx_name_or_num(pool: SysinfoLxPool*, list: SysinfoLxIdName*, n: int32, id: int32) -> string {
+fn sysinfo_lx_name_or_num(
+  pool: SysinfoLxPool*,
+  list: SysinfoLxIdName*,
+  n: int32,
+  id: int32
+) -> string {
   var name: string = sysinfo_lx_id_name(list, n, id);
   if (name.length > (uint64)0) { return sysinfo_lx_pool_add(pool, name); }
   var tmp: uint8[24];
@@ -88,9 +111,15 @@ fn sysinfo_lx_name_or_num(pool: SysinfoLxPool*, list: SysinfoLxIdName*, n: int32
   return sysinfo_lx_pool_add_bytes(pool, &tmp[0], k);
 }
 
-// The name sits in parentheses and may hold spaces or ')', so fields start after the last ')'.
-// Returns false when the text is not a stat line.
-export fn sysinfo_lx_parse_pid_stat(text: string, p: SysinfoProc*, name: string*, ticks: int64*, page: int64) -> bool {
+// the name sits in parentheses and may hold spaces or ')', so fields start after the last ')'.
+// returns false when the text is not a stat line.
+export fn sysinfo_lx_parse_pid_stat(
+  text: string,
+  p: SysinfoProc*,
+  name: string*,
+  ticks: int64*,
+  page: int64
+) -> bool {
   var n: int64 = (int64)text.length;
   var open: int64 = -1;
   var close: int64 = -1;
@@ -127,8 +156,15 @@ export fn sysinfo_lx_parse_pid_stat(text: string, p: SysinfoProc*, name: string*
 export fn sysinfo_lx_parse_pid_status(text: string, uid: int32*, gid: int32*) {
   var s: SysinfoLxScan = sysinfo_lx_scan_str(text);
   while (!sysinfo_lx_end(&s)) {
-    if (sysinfo_lx_at(&s, "Uid:")) { s.i = s.i + 4; *uid = (int32)sysinfo_lx_i64(&s); }
-    else if (sysinfo_lx_at(&s, "Gid:")) { s.i = s.i + 4; *gid = (int32)sysinfo_lx_i64(&s); return; }
+    if (sysinfo_lx_at(&s, "Uid:")) {
+      s.i = s.i + 4;
+      *uid = (int32)sysinfo_lx_i64(&s);
+    }
+    else if (sysinfo_lx_at(&s, "Gid:")) {
+      s.i = s.i + 4;
+      *gid = (int32)sysinfo_lx_i64(&s);
+      return;
+    }
     sysinfo_lx_next_line(&s);
   }
 }
@@ -136,8 +172,14 @@ export fn sysinfo_lx_parse_pid_status(text: string, uid: int32*, gid: int32*) {
 export fn sysinfo_lx_parse_pid_io(text: string, r: int64*, w: int64*) {
   var s: SysinfoLxScan = sysinfo_lx_scan_str(text);
   while (!sysinfo_lx_end(&s)) {
-    if (sysinfo_lx_at(&s, "read_bytes:")) { s.i = s.i + 11; *r = sysinfo_lx_i64(&s); }
-    else if (sysinfo_lx_at(&s, "write_bytes:")) { s.i = s.i + 12; *w = sysinfo_lx_i64(&s); }
+    if (sysinfo_lx_at(&s, "read_bytes:")) {
+      s.i = s.i + 11;
+      *r = sysinfo_lx_i64(&s);
+    }
+    else if (sysinfo_lx_at(&s, "write_bytes:")) {
+      s.i = s.i + 12;
+      *w = sysinfo_lx_i64(&s);
+    }
     sysinfo_lx_next_line(&s);
   }
 }
@@ -149,7 +191,7 @@ export fn sysinfo_lx_cmdline(p: uint8*, n: int64) -> int64 {
   return len;
 }
 
-// The kernel cuts names at 15 bytes. When the first argument's base name
+// the kernel cuts names at 15 bytes. when the first argument's base name
 // starts with the cut name, that longer name is the real one (psutil's rule).
 fn sysinfo_lx_long_name(name: string, cmd: string) -> string {
   if (name.length < (uint64)15) { return name; }
@@ -167,7 +209,11 @@ fn sysinfo_lx_proc_find(list: SysinfoProc*, n: int32, pid: int32) -> int32 {
   while (lo <= hi) {
     var mid: int32 = (lo + hi) / 2;
     if (list[mid].pid == pid) { return mid; }
-    if (list[mid].pid < pid) { lo = mid + 1; } else { hi = mid - 1; }
+    if (list[mid].pid < pid) {
+      lo = mid + 1;
+    } else {
+      hi = mid - 1;
+    }
   }
   return -1;
 }
@@ -178,14 +224,16 @@ fn sysinfo_lx_proc_lists(st: SysinfoLxProc*, need: int32) {
     st->a = (SysinfoProc*)sysinfo_lx_grow((uint8*)st->a, &c, need, sizeof(SysinfoProc));
     st->a_cap = c;
     c = st->pa_cap;
-    st->pa = (SysinfoLxProcPrev*)sysinfo_lx_grow((uint8*)st->pa, &c, need, sizeof(SysinfoLxProcPrev));
+    st->pa =
+        (SysinfoLxProcPrev*)sysinfo_lx_grow((uint8*)st->pa, &c, need, sizeof(SysinfoLxProcPrev));
     st->pa_cap = c;
   } else {
     var c: int32 = st->b_cap;
     st->b = (SysinfoProc*)sysinfo_lx_grow((uint8*)st->b, &c, need, sizeof(SysinfoProc));
     st->b_cap = c;
     c = st->pb_cap;
-    st->pb = (SysinfoLxProcPrev*)sysinfo_lx_grow((uint8*)st->pb, &c, need, sizeof(SysinfoLxProcPrev));
+    st->pb =
+        (SysinfoLxProcPrev*)sysinfo_lx_grow((uint8*)st->pb, &c, need, sizeof(SysinfoLxProcPrev));
     st->pb_cap = c;
   }
 }
@@ -216,7 +264,7 @@ fn sysinfo_lx_proc_sort(list: SysinfoProc*, rate: SysinfoLxProcPrev*, n: int32) 
   }
 }
 
-// Returns false when the process is gone or unreadable.
+// returns false when the process is gone or unreadable.
 fn sysinfo_lx_proc_read(st: SysinfoLxProc*, c: SysinfoLxCtx*, pool: SysinfoLxPool*, pid: int32,
                         p: SysinfoProc*, rate: SysinfoLxProcPrev*, secs: float64) -> bool {
   var path: SysinfoLxPath;
@@ -231,7 +279,9 @@ fn sysinfo_lx_proc_read(st: SysinfoLxProc*, c: SysinfoLxCtx*, pool: SysinfoLxPoo
   p->pid = pid;
   var name: string;
   var ticks: int64 = 0;
-  if (!sysinfo_lx_parse_pid_stat(sysinfo_lx_view(c->buf.p, n), p, &name, &ticks, c->page_size)) { return false; }
+  if (!sysinfo_lx_parse_pid_stat(sysinfo_lx_view(c->buf.p, n), p, &name, &ticks, c->page_size)) {
+    return false;
+  }
   var tck: float64 = (float64)c->clk_tck;
   p->utime_s = p->utime_s / tck;
   p->stime_s = p->stime_s / tck;
@@ -357,12 +407,21 @@ export fn sysinfo_lx_proc_tree(list: SysinfoProc*, n: int32) {
   }
 }
 
-export fn sysinfo_lx_proc_init(st: SysinfoLxProc*, c: SysinfoLxCtx*, out: SysinfoProcs*, what: uint32) -> int32 {
+export fn sysinfo_lx_proc_init(
+  st: SysinfoLxProc*,
+  c: SysinfoLxCtx*,
+  out: SysinfoProcs*,
+  what: uint32
+) -> int32 {
   var p: SysinfoLxPath;
   var n: int64 = sysinfo_lx_slurp(sysinfo_lx_ctx_path(c, &p, "/etc/passwd"), &c->buf);
-  if (n > 0) { st->users = sysinfo_lx_load_ids(&st->perm, sysinfo_lx_view(c->buf.p, n), &st->n_users); }
+  if (n > 0) {
+    st->users = sysinfo_lx_load_ids(&st->perm, sysinfo_lx_view(c->buf.p, n), &st->n_users);
+  }
   n = sysinfo_lx_slurp(sysinfo_lx_ctx_path(c, &p, "/etc/group"), &c->buf);
-  if (n > 0) { st->groups = sysinfo_lx_load_ids(&st->perm, sysinfo_lx_view(c->buf.p, n), &st->n_groups); }
+  if (n > 0) {
+    st->groups = sysinfo_lx_load_ids(&st->perm, sysinfo_lx_view(c->buf.p, n), &st->n_groups);
+  }
   st->want_io = (what & (uint32)SYSINFO_PROC_IO) != (uint32)0;
   st->want_files = (what & (uint32)SYSINFO_PROC_FILES) != (uint32)0;
   st->want_shared = (what & (uint32)SYSINFO_PROC_SHARED) != (uint32)0;
@@ -375,7 +434,11 @@ export fn sysinfo_lx_proc_extras(st: SysinfoLxProc*, what: uint32) {
   if ((what & (uint32)SYSINFO_PROC_SHARED) != (uint32)0) { st->want_shared = true; }
 }
 
-export fn sysinfo_lx_proc_refresh(st: SysinfoLxProc*, c: SysinfoLxCtx*, out: SysinfoProcs*) -> int32 {
+export fn sysinfo_lx_proc_refresh(
+  st: SysinfoLxProc*,
+  c: SysinfoLxCtx*,
+  out: SysinfoProcs*
+) -> int32 {
   var dir: SysinfoLxPath;
   sysinfo_lx_path_at(&dir, c->root, "/proc");
   var d: FsDir;

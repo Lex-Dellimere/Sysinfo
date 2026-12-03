@@ -1,6 +1,6 @@
-// Memory: sizes from /proc/meminfo, swap traffic from /proc/vmstat.
+// memory: sizes from /proc/meminfo, swap traffic from /proc/vmstat.
 
-// used is total minus MemAvailable; cached is Cached plus SReclaimable, as free(1) counts it.
+// used is total minus MemAvailable. cached is Cached plus SReclaimable, as free(1) counts it.
 import "std/time";
 import "../../types.mettle";
 import "util.mettle";
@@ -45,7 +45,7 @@ export fn sysinfo_lx_mem_parse(out: SysinfoMem*, text: string) {
     else if (sysinfo_lx_eq(key, "SwapFree:")) { sf = v; }
     sysinfo_lx_next_line(&s);
   }
-  // Kernels before 3.14 lack MemAvailable; estimate it.
+  // kernels before 3.14 lack MemAvailable, so estimate it.
   if (avail < 0 && free_b >= 0) {
     avail = free_b;
     if (buffers > 0) { avail = avail + buffers; }
@@ -75,8 +75,14 @@ export fn sysinfo_lx_vmstat_swap(text: string, pin: int64*, pout: int64*) {
   *pin = -1;
   *pout = -1;
   while (!sysinfo_lx_end(&s)) {
-    if (sysinfo_lx_at(&s, "pswpin ")) { s.i = s.i + 7; *pin = sysinfo_lx_i64(&s); }
-    else if (sysinfo_lx_at(&s, "pswpout ")) { s.i = s.i + 8; *pout = sysinfo_lx_i64(&s); }
+    if (sysinfo_lx_at(&s, "pswpin ")) {
+      s.i = s.i + 7;
+      *pin = sysinfo_lx_i64(&s);
+    }
+    else if (sysinfo_lx_at(&s, "pswpout ")) {
+      s.i = s.i + 8;
+      *pout = sysinfo_lx_i64(&s);
+    }
     sysinfo_lx_next_line(&s);
   }
 }
@@ -85,13 +91,19 @@ export fn sysinfo_lx_mem_init(st: SysinfoLxMem*, c: SysinfoLxCtx*, out: SysinfoM
   var p: SysinfoLxPath;
   st->fd_meminfo = sysinfo_lx_open(sysinfo_lx_ctx_path(c, &p, "/proc/meminfo"));
   st->fd_vmstat = sysinfo_lx_open(sysinfo_lx_ctx_path(c, &p, "/proc/vmstat"));
-  if (st->fd_meminfo < 0) { out->status = SYSINFO_E_IO; return SYSINFO_E_IO; }
+  if (st->fd_meminfo < 0) {
+    out->status = SYSINFO_E_IO;
+    return SYSINFO_E_IO;
+  }
   return SYSINFO_OK;
 }
 
 export fn sysinfo_lx_mem_refresh(st: SysinfoLxMem*, c: SysinfoLxCtx*, out: SysinfoMem*) -> int32 {
   var n: int64 = sysinfo_lx_fd_slurp(st->fd_meminfo, &c->buf);
-  if (n <= 0) { out->status = SYSINFO_E_IO; return SYSINFO_E_IO; }
+  if (n <= 0) {
+    out->status = SYSINFO_E_IO;
+    return SYSINFO_E_IO;
+  }
   sysinfo_lx_mem_parse(out, sysinfo_lx_view(c->buf.p, n));
   if (out->total > 0) { c->mem_total = out->total; }
   out->swap_in_s = -1.0;

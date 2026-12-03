@@ -1,4 +1,4 @@
-// Feeds random and mutated text to every parser; a pass means no crash, hang or out-of-range read.
+// feeds random and mutated text to every parser. a pass means no crash, hang or out-of-range read.
 import "std/io";
 import "std/mem";
 import "sysinfo";
@@ -39,7 +39,11 @@ fn gen(buf: uint8*, cap: int64, seed: string) -> int64 {
     if (op == 0) { buf[at] = (uint8)below(256); }
     if (op == 1) { buf[at] = (uint8)ALPHA[below((int64)ALPHA.length)]; }
     if (op == 2) { n = at; }                                     // cut
-    if (op == 3 && n < cap) { buf[n] = buf[at]; n = n + 1; }       // grow
+    // grow
+    if (op == 3 && n < cap) {
+      buf[n] = buf[at];
+      n = n + 1;
+    }
   }
   return n;
 }
@@ -146,7 +150,10 @@ fn main() -> int32 {
     var pre: int32 = 0;
     sysinfo_lx_hwmon_input(sysinfo_lx_view(buf, n), &kind, &scale, &idx, &pre);
     var out6: uint8[64];
-    for k in 0..16 { buf[k] = (uint8)below(256); if (below(3) == 0) { buf[k] = (uint8)0; } }
+    for k in 0..16 {
+      buf[k] = (uint8)below(256);
+      if (below(3) == 0) { buf[k] = (uint8)0; }
+    }
     sysinfo_lx_fmt_ipv6(buf, &out6[0]);
   }
   t_ok("survived", true);

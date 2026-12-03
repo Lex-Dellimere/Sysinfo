@@ -1,4 +1,4 @@
-// Smoke test on the machine running it: every section opens, refreshes twice and gives sane values.
+// smoke test on the machine running it: every section opens, refreshes twice and gives sane values.
 import "std/io";
 import "std/time";
 import "std/process";
@@ -24,7 +24,10 @@ fn main() -> int32 {
   t_ok("mem", s.mem.total > 0 && s.mem.used > 0 && s.mem.used <= s.mem.total);
   var root_seen: bool = false;
   for i in 0..s.disk.n_fs {
-    if (s.disk.fs[i].mount == "/") { root_seen = true; t_ok("root size", s.disk.fs[i].total > 0); }
+    if (s.disk.fs[i].mount == "/") {
+      root_seen = true;
+      t_ok("root size", s.disk.fs[i].total > 0);
+    }
   }
   t_ok("root fs", root_seen);
   var lo_seen: bool = false;
@@ -55,7 +58,9 @@ fn main() -> int32 {
     var b: SysinfoBattery* = &s.power.list[i];
     t_ok("battery pct", b->capacity_pct <= 100.0);
   }
-  println("live: {s.system.hostname}, {s.cpu.logical} CPUs, {s.procs.n} processes, {s.disk.n_fs} file systems, {s.net.n_ifs} interfaces, {s.sensors.n} sensors, {s.gpus.n} GPUs, {s.power.n} batteries");
+  println(
+    "live: {s.system.hostname}, {s.cpu.logical} CPUs, {s.procs.n} processes, {s.disk.n_fs} file systems, {s.net.n_ifs} interfaces, {s.sensors.n} sensors, {s.gpus.n} GPUs, {s.power.n} batteries"
+  );
   sysinfo_close(&s);
   return t_done("live");
 }

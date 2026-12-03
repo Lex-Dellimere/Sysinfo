@@ -1,4 +1,4 @@
-// Helpers over the process list: find, children, filter and sort.
+// helpers over the process list: find, children, filter and sort.
 import "std/mem";
 import "types.mettle";
 
@@ -12,7 +12,7 @@ export const SYSINFO_SORT_START = 6;
 export const SYSINFO_SORT_IO = 7;      // read plus write per second
 
 export struct SysinfoProcFilter {
-  text: string;             // in the name or command line, any case; "" = any
+  text: string;             // in the name or command line, any case, "" = any
   uid: int32;               // -1 = any
   ppid: int32;              // -1 = any
   state: uint8;             // 0 = any
@@ -20,7 +20,7 @@ export struct SysinfoProcFilter {
   min_rss: int64;           // bytes
 }
 
-// Keeps everything; uid and ppid -1 and state 0 mean any.
+// keeps everything. uid and ppid -1 and state 0 mean any.
 export fn sysinfo_proc_filter_init(f: SysinfoProcFilter*) {
   var blank: SysinfoProcFilter;
   *f = blank;
@@ -35,7 +35,11 @@ export fn sysinfo_proc_index(p: SysinfoProcs*, pid: int32) -> int32 {
   while (lo <= hi) {
     var mid: int32 = (lo + hi) / 2;
     if (p->list[mid].pid == pid) { return mid; }
-    if (p->list[mid].pid < pid) { lo = mid + 1; } else { hi = mid - 1; }
+    if (p->list[mid].pid < pid) {
+      lo = mid + 1;
+    } else {
+      hi = mid - 1;
+    }
   }
   return -1;
 }
@@ -47,7 +51,7 @@ export fn sysinfo_proc_find(p: SysinfoProcs*, pid: int32) -> SysinfoProc* {
   return &p->list[i];
 }
 
-// Returns the child count, which may exceed max.
+// returns the child count, which may exceed max.
 export fn sysinfo_proc_children(p: SysinfoProcs*, pid: int32, out: int32*, max: int32) -> int32 {
   var i: int32 = sysinfo_proc_index(p, pid);
   if (i < 0) { return 0; }
@@ -61,7 +65,7 @@ export fn sysinfo_proc_children(p: SysinfoProcs*, pid: int32, out: int32*, max: 
   return n;
 }
 
-// Depth first. Returns the count, which may exceed max.
+// depth first. returns the count, which may exceed max.
 export fn sysinfo_proc_descendants(p: SysinfoProcs*, pid: int32, out: int32*, max: int32) -> int32 {
   var root: int32 = sysinfo_proc_index(p, pid);
   if (root < 0) { return 0; }
@@ -70,7 +74,10 @@ export fn sysinfo_proc_descendants(p: SysinfoProcs*, pid: int32, out: int32*, ma
   while (cur >= 0) {
     if (n < max) { out[n] = cur; }
     n = n + 1;
-    if (p->list[cur].first_child >= 0) { cur = p->list[cur].first_child; continue; }
+    if (p->list[cur].first_child >= 0) {
+      cur = p->list[cur].first_child;
+      continue;
+    }
     while (cur >= 0 && cur != root && p->list[cur].next_sibling < 0) { cur = p->list[cur].parent; }
     if (cur < 0 || cur == root) { break; }
     cur = p->list[cur].next_sibling;
@@ -90,15 +97,22 @@ export fn sysinfo_contains_nocase(hay: string, needle: string) -> bool {
   var i: int64 = 0;
   while (i + n <= h) {
     var k: int64 = 0;
-    while (k < n && sysinfo_lower((uint8)hay[i + k]) == sysinfo_lower((uint8)needle[k])) { k = k + 1; }
+    while (k < n && sysinfo_lower((uint8)hay[i + k]) == sysinfo_lower((uint8)needle[k])) {
+      k = k + 1;
+    }
     if (k == n) { return true; }
     i = i + 1;
   }
   return false;
 }
 
-// In pid order. Returns the match count, which may exceed max.
-export fn sysinfo_proc_filter(p: SysinfoProcs*, f: SysinfoProcFilter*, out: int32*, max: int32) -> int32 {
+// in pid order. returns the match count, which may exceed max.
+export fn sysinfo_proc_filter(
+  p: SysinfoProcs*,
+  f: SysinfoProcFilter*,
+  out: int32*,
+  max: int32
+) -> int32 {
   var n: int32 = 0;
   for i in 0..p->n {
     var q: SysinfoProc* = &p->list[i];
@@ -107,7 +121,10 @@ export fn sysinfo_proc_filter(p: SysinfoProcs*, f: SysinfoProcFilter*, out: int3
     if (f->state != (uint8)0 && q->state != f->state) { continue; }
     if (q->cpu_pct < f->min_cpu_pct) { continue; }
     if (q->rss < f->min_rss) { continue; }
-    if (f->text.length > (uint64)0 && !sysinfo_contains_nocase(q->name, f->text) && !sysinfo_contains_nocase(q->cmdline, f->text)) { continue; }
+    if (f->text.length > (uint64)0 && !sysinfo_contains_nocase(q->name, f->text) &&
+        !sysinfo_contains_nocase(q->cmdline, f->text)) {
+      continue;
+    }
     if (n < max) { out[n] = i; }
     n = n + 1;
   }
@@ -143,14 +160,22 @@ fn sysinfo_proc_cmp(a: SysinfoProc*, b: SysinfoProc*, key: int32) -> int32 {
     case 4: { r = sysinfo_strcmp(a->user, b->user); }
     case 5: { r = sysinfo_fcmp((float64)a->threads, (float64)b->threads); }
     case 6: { r = sysinfo_fcmp((float64)a->start_ticks, (float64)b->start_ticks); }
-    case 7: { r = sysinfo_fcmp(a->io_read_bps + a->io_write_bps, b->io_read_bps + b->io_write_bps); }
+    case 7: {
+      r = sysinfo_fcmp(a->io_read_bps + a->io_write_bps, b->io_read_bps + b->io_write_bps);
+    }
     default: { r = 0; }
   }
   return r;
 }
 
-// Stable: ties keep pid order. descending reverses the key only.
-export fn sysinfo_proc_sort(p: SysinfoProcs*, idx: int32*, n: int32, key: int32, descending: bool) -> int32 {
+// stable: ties keep pid order. descending reverses the key only.
+export fn sysinfo_proc_sort(
+  p: SysinfoProcs*,
+  idx: int32*,
+  n: int32,
+  key: int32,
+  descending: bool
+) -> int32 {
   if (n <= 1) { return SYSINFO_OK; }
   for i in 0..n { if (idx[i] < 0 || idx[i] >= p->n) { return SYSINFO_E_INVALID; } }
   var tmp: int32* = (int32*)malloc((int64)n * 4);
@@ -171,12 +196,26 @@ export fn sysinfo_proc_sort(p: SysinfoProcs*, idx: int32*, n: int32, key: int32,
       while (a < mid && b < hi) {
         var c: int32 = sysinfo_proc_cmp(&p->list[src[b]], &p->list[src[a]], key);
         if (descending) { c = -c; }
-        if (c < 0 || (c == 0 && src[b] < src[a])) { dst[k] = src[b]; b = b + 1; }
-        else { dst[k] = src[a]; a = a + 1; }
+        if (c < 0 || (c == 0 && src[b] < src[a])) {
+          dst[k] = src[b];
+          b = b + 1;
+        }
+        else {
+          dst[k] = src[a];
+          a = a + 1;
+        }
         k = k + 1;
       }
-      while (a < mid) { dst[k] = src[a]; a = a + 1; k = k + 1; }
-      while (b < hi) { dst[k] = src[b]; b = b + 1; k = k + 1; }
+      while (a < mid) {
+        dst[k] = src[a];
+        a = a + 1;
+        k = k + 1;
+      }
+      while (b < hi) {
+        dst[k] = src[b];
+        b = b + 1;
+        k = k + 1;
+      }
       lo = hi;
     }
     var t: int32* = src;

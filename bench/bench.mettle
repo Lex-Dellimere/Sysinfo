@@ -1,4 +1,4 @@
-// Times each section's refresh, then all of them. Run with `mbuild bench`.
+// times each section's refresh, then all of them. run with `mbuild bench`.
 import "std/io";
 import "std/time";
 import "sysinfo";
@@ -15,7 +15,9 @@ fn main() -> int32 {
   var s: Sysinfo;
   var r: int32 = sysinfo_open(&s, (uint32)SYSINFO_ALL);
   if (r != SYSINFO_OK) { println("open: {sysinfo_strerror(r)}"); }
-  println("{s.cpu.logical} CPUs, {s.procs.n} processes, {s.disk.n_fs} file systems, {s.net.n_ifs} interfaces, {s.sensors.n} sensors");
+  println(
+    "{s.cpu.logical} CPUs, {s.procs.n} processes, {s.disk.n_fs} file systems, {s.net.n_ifs} interfaces, {s.sensors.n} sensors"
+  );
   bench_one(&s, (uint32)SYSINFO_SYSTEM, "system ", 2000);
   bench_one(&s, (uint32)SYSINFO_CPU, "cpu    ", 2000);
   bench_one(&s, (uint32)SYSINFO_MEM, "mem    ", 2000);

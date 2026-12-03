@@ -1,4 +1,4 @@
-// Disks: file systems from /proc/self/mounts and statfs, block I/O from /proc/diskstats.
+// disks: file systems from /proc/self/mounts and statfs, block I/O from /proc/diskstats.
 import "std/mem";
 import "std/time";
 import "../../types.mettle";
@@ -41,7 +41,7 @@ export fn sysinfo_lx_hash(s: string) -> uint64 {
   return h;
 }
 
-// Decodes \040-style octal escapes.
+// decodes \040-style octal escapes.
 export fn sysinfo_lx_unescape(pool: SysinfoLxPool*, t: string) -> string {
   var has: bool = false;
   for k in 0..t.length { if (t[k] == '\\') { has = true; } }
@@ -104,7 +104,7 @@ fn sysinfo_lx_fs_slot(st: SysinfoLxDisk*, out: SysinfoDisk*, i: int32) -> Sysinf
   return &out->fs[i];
 }
 
-// Leaves sizes at -1 when statfs fails.
+// leaves sizes at -1 when statfs fails.
 fn sysinfo_lx_statfs(f: SysinfoFs*) {
   var path: uint8[4097];
   var n: int64 = (int64)f->mount.length;
@@ -112,7 +112,7 @@ fn sysinfo_lx_statfs(f: SysinfoFs*) {
   memcpy(&path[0], f->mount.chars, n);
   path[n] = (uint8)0;
   // struct statfs on 64-bit Linux: type, bsize, blocks, bfree, bavail,
-  // files, ffree, fsid, namelen, frsize, flags, spare[4]; all 8 bytes.
+  // files, ffree, fsid, namelen, frsize, flags, spare[4], all 8 bytes.
   var b: int64[16];
   var r: int64 = syscall(SYSINFO_LX_SYS_STATFS, &path[0], &b[0]);
   if (r != 0) { return; }
@@ -122,7 +122,9 @@ fn sysinfo_lx_statfs(f: SysinfoFs*) {
   f->free = b[3] * unit;
   f->avail = b[4] * unit;
   f->used = f->total - f->free;
-  if (f->used + f->avail > 0) { f->used_pct = (float64)f->used * 100.0 / (float64)(f->used + f->avail); }
+  if (f->used + f->avail > 0) {
+    f->used_pct = (float64)f->used * 100.0 / (float64)(f->used + f->avail);
+  }
   else { f->used_pct = 0.0; }
   f->inodes_total = b[5];
   f->inodes_free = b[6];
@@ -130,7 +132,14 @@ fn sysinfo_lx_statfs(f: SysinfoFs*) {
   if ((b[10] & 1) != 0) { f->read_only = true; }   // ST_RDONLY
 }
 
-export fn sysinfo_lx_disk_parse_mounts(st: SysinfoLxDisk*, out: SysinfoDisk*, pool: SysinfoLxPool*, text: string, fstext: string, live: bool) {
+export fn sysinfo_lx_disk_parse_mounts(
+  st: SysinfoLxDisk*,
+  out: SysinfoDisk*,
+  pool: SysinfoLxPool*,
+  text: string,
+  fstext: string,
+  live: bool
+) {
   var s: SysinfoLxScan = sysinfo_lx_scan_str(text);
   var n: int32 = 0;
   while (!sysinfo_lx_end(&s)) {
@@ -140,7 +149,7 @@ export fn sysinfo_lx_disk_parse_mounts(st: SysinfoLxDisk*, out: SysinfoDisk*, po
     var opts: string = sysinfo_lx_word(&s);
     sysinfo_lx_next_line(&s);
     if (typ.length == (uint64)0) { continue; }
-    // Drop nodev types except zfs, which reports nodev.
+    // drop nodev types except zfs, which reports nodev.
     if (sysinfo_lx_is_nodev(fstext, typ) && !sysinfo_lx_eq(typ, "zfs")) { continue; }
     var f: SysinfoFs* = sysinfo_lx_fs_slot(st, out, n);
     var blank: SysinfoFs;
@@ -150,8 +159,14 @@ export fn sysinfo_lx_disk_parse_mounts(st: SysinfoLxDisk*, out: SysinfoDisk*, po
     f->fstype = sysinfo_lx_pool_add(pool, typ);
     f->options = sysinfo_lx_pool_add(pool, opts);
     f->read_only = sysinfo_lx_opts_ro(opts);
-    f->total = -1; f->used = -1; f->free = -1; f->avail = -1; f->used_pct = -1.0;
-    f->inodes_total = -1; f->inodes_used = -1; f->inodes_free = -1;
+    f->total = -1;
+    f->used = -1;
+    f->free = -1;
+    f->avail = -1;
+    f->used_pct = -1.0;
+    f->inodes_total = -1;
+    f->inodes_used = -1;
+    f->inodes_free = -1;
     if (live) { sysinfo_lx_statfs(f); }
     n = n + 1;
   }
@@ -173,8 +188,15 @@ fn sysinfo_lx_find_prev(st: SysinfoLxDisk*, key: uint64, hint: int32) -> Sysinfo
   return (SysinfoLxBlk*)0;
 }
 
-// Devices with no I/O are left out. Sectors are 512 bytes.
-export fn sysinfo_lx_disk_parse_stats(st: SysinfoLxDisk*, c: SysinfoLxCtx*, out: SysinfoDisk*, pool: SysinfoLxPool*, text: string, secs: float64) {
+// devices with no I/O are left out. sectors are 512 bytes.
+export fn sysinfo_lx_disk_parse_stats(
+  st: SysinfoLxDisk*,
+  c: SysinfoLxCtx*,
+  out: SysinfoDisk*,
+  pool: SysinfoLxPool*,
+  text: string,
+  secs: float64
+) {
   var s: SysinfoLxScan = sysinfo_lx_scan_str(text);
   var n: int32 = 0;
   while (!sysinfo_lx_end(&s)) {
@@ -200,7 +222,11 @@ export fn sysinfo_lx_disk_parse_stats(st: SysinfoLxDisk*, c: SysinfoLxCtx*, out:
     st->next_cap = cap;
     var nx: SysinfoLxBlk* = &st->next[n];
     nx->key = key;
-    nx->reads = reads; nx->writes = writes; nx->rsec = rsec; nx->wsec = wsec; nx->io_ms = io_ms;
+    nx->reads = reads;
+    nx->writes = writes;
+    nx->rsec = rsec;
+    nx->wsec = wsec;
+    nx->io_ms = io_ms;
     nx->partition = -1;
     if (old != 0) { nx->partition = old->partition; }
     if (nx->partition < 0) {
@@ -218,7 +244,11 @@ export fn sysinfo_lx_disk_parse_stats(st: SysinfoLxDisk*, c: SysinfoLxCtx*, out:
     d->writes = writes;
     d->read_bytes = rsec * 512;
     d->write_bytes = wsec * 512;
-    d->read_bps = 0.0; d->write_bps = 0.0; d->read_iops = 0.0; d->write_iops = 0.0; d->busy_pct = 0.0;
+    d->read_bps = 0.0;
+    d->write_bps = 0.0;
+    d->read_iops = 0.0;
+    d->write_iops = 0.0;
+    d->busy_pct = 0.0;
     if (old != 0) {
       d->read_bps = sysinfo_lx_rate(rsec, old->rsec, secs) * 512.0;
       d->write_bps = sysinfo_lx_rate(wsec, old->wsec, secs) * 512.0;
@@ -242,18 +272,31 @@ export fn sysinfo_lx_disk_parse_stats(st: SysinfoLxDisk*, c: SysinfoLxCtx*, out:
 export fn sysinfo_lx_disk_init(st: SysinfoLxDisk*, c: SysinfoLxCtx*, out: SysinfoDisk*) -> int32 {
   var p: SysinfoLxPath;
   st->fd_mounts = sysinfo_lx_open(sysinfo_lx_ctx_path(c, &p, "/proc/self/mounts"));
-  if (st->fd_mounts < 0) { st->fd_mounts = sysinfo_lx_open(sysinfo_lx_ctx_path(c, &p, "/proc/mounts")); }
+  if (st->fd_mounts < 0) {
+    st->fd_mounts = sysinfo_lx_open(sysinfo_lx_ctx_path(c, &p, "/proc/mounts"));
+  }
   st->fd_stats = sysinfo_lx_open(sysinfo_lx_ctx_path(c, &p, "/proc/diskstats"));
   sysinfo_lx_slurp(sysinfo_lx_ctx_path(c, &p, "/proc/filesystems"), &st->nodev);
   return SYSINFO_OK;
 }
 
-export fn sysinfo_lx_disk_refresh(st: SysinfoLxDisk*, c: SysinfoLxCtx*, out: SysinfoDisk*) -> int32 {
+export fn sysinfo_lx_disk_refresh(
+  st: SysinfoLxDisk*,
+  c: SysinfoLxCtx*,
+  out: SysinfoDisk*
+) -> int32 {
   var status: int32 = SYSINFO_OK;
   var pool: SysinfoLxPool* = sysinfo_lx_pools_next(&st->pools);
   var n: int64 = sysinfo_lx_fd_slurp(st->fd_mounts, &c->buf);
   if (n > 0) {
-    sysinfo_lx_disk_parse_mounts(st, out, pool, sysinfo_lx_view(c->buf.p, n), sysinfo_lx_view(st->nodev.p, st->nodev.n), c->live);
+    sysinfo_lx_disk_parse_mounts(
+      st,
+      out,
+      pool,
+      sysinfo_lx_view(c->buf.p, n),
+      sysinfo_lx_view(st->nodev.p, st->nodev.n),
+      c->live
+    );
   } else {
     out->n_fs = 0;
     status = SYSINFO_E_IO;

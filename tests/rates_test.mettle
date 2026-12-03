@@ -1,4 +1,5 @@
-// Percentages are checked exactly; per-second rates depend on the clock, so their ratios are checked.
+// percentages are checked exactly. per-second rates depend on the clock, so their ratios are
+// checked.
 import "std/io";
 import "std/fs";
 import "std/file";
@@ -25,31 +26,46 @@ fn put(rel: string, text: string) {
   dir.length = (uint64)(k - 1);
   fs_mkdir_all(dir, 493);
   var fd: int64 = file_open(path, FILE_WRITE | FILE_CREATE | FILE_TRUNCATE);
-  if (fd < 0) { println("cannot write {path}"); return; }
+  if (fd < 0) {
+    println("cannot write {path}");
+    return;
+  }
   file_write_at(fd, text.chars, (int64)text.length, 0);
   file_close(fd);
 }
 
 fn sample_a() {
-  put("/proc/stat", "cpu  100 0 100 800 0 0 0 0 0 0\ncpu0 50 0 50 400 0 0 0 0 0 0\ncpu1 50 0 50 400 0 0 0 0 0 0\nintr 1000 1\nctxt 5000\nbtime 1700000000\n");
+  put(
+    "/proc/stat",
+    "cpu  100 0 100 800 0 0 0 0 0 0\ncpu0 50 0 50 400 0 0 0 0 0 0\ncpu1 50 0 50 400 0 0 0 0 0 0\nintr 1000 1\nctxt 5000\nbtime 1700000000\n"
+  );
   put("/proc/meminfo", "MemTotal: 1000 kB\nMemFree: 500 kB\nMemAvailable: 600 kB\n");
   put("/proc/vmstat", "pswpin 100\npswpout 100\n");
   put("/proc/self/mounts", "/dev/sda / ext4 rw 0 0\n");
   put("/proc/filesystems", "\text4\n");
   put("/proc/diskstats", "   8       0 sda 100 0 1000 0 50 0 500 0 0 100 0\n");
   put("/proc/net/dev", "h1\nh2\n  eth0: 1000 10 0 0 0 0 0 0 2000 20 0 0 0 0 0 0\n");
-  put("/proc/100/stat", "100 (worker) R 1 100 100 0 -1 0 0 0 0 0 100 100 0 0 20 0 1 0 50 1000 10 0\n");
+  put(
+    "/proc/100/stat",
+    "100 (worker) R 1 100 100 0 -1 0 0 0 0 0 100 100 0 0 20 0 1 0 50 1000 10 0\n"
+  );
   put("/proc/100/io", "read_bytes: 1000\nwrite_bytes: 1000\n");
 }
 
 fn sample_b() {
   // cpu: user +100, system +100, idle +200 -> 25% 25% 50%
-  // cpu0: user +100 of +100 -> 100%; cpu1: idle +300, iowait +100 -> 0% busy
-  put("/proc/stat", "cpu  200 0 200 1000 0 0 0 0 0 0\ncpu0 150 0 50 400 0 0 0 0 0 0\ncpu1 50 0 50 700 100 0 0 0 0 0\nintr 1500 1\nctxt 6000\nbtime 1700000000\n");
+  // cpu0: user +100 of +100 -> 100%. cpu1: idle +300, iowait +100 -> 0% busy
+  put(
+    "/proc/stat",
+    "cpu  200 0 200 1000 0 0 0 0 0 0\ncpu0 150 0 50 400 0 0 0 0 0 0\ncpu1 50 0 50 700 100 0 0 0 0 0\nintr 1500 1\nctxt 6000\nbtime 1700000000\n"
+  );
   put("/proc/vmstat", "pswpin 110\npswpout 120\n");
   put("/proc/diskstats", "   8       0 sda 110 0 3000 0 55 0 1500 0 0 150 0\n");
   put("/proc/net/dev", "h1\nh2\n  eth0: 4000 40 2 0 0 0 0 0 3000 30 0 0 0 0 0 0\n");
-  put("/proc/100/stat", "100 (worker) R 1 100 100 0 -1 0 0 0 0 0 150 150 0 0 20 0 1 0 50 1000 10 0\n");
+  put(
+    "/proc/100/stat",
+    "100 (worker) R 1 100 100 0 -1 0 0 0 0 0 150 150 0 0 20 0 1 0 50 1000 10 0\n"
+  );
   put("/proc/100/io", "read_bytes: 4000\nwrite_bytes: 2000\n");
 }
 
@@ -59,11 +75,16 @@ fn main() -> int32 {
   for k in 0..tn { g_root[k] = tmp[k]; }
   g_root_n = tn;
   var tail: string = "/sysinfo-rates-{proc_pid()}";
-  for k in 0..tail.length { g_root[g_root_n] = (uint8)tail[k]; g_root_n = g_root_n + 1; }
+  for k in 0..tail.length {
+    g_root[g_root_n] = (uint8)tail[k];
+    g_root_n = g_root_n + 1;
+  }
   fs_remove_all(root());
   sample_a();
   var s: Sysinfo;
-  var what: uint32 = (uint32)(SYSINFO_CPU | SYSINFO_MEM | SYSINFO_DISK | SYSINFO_NET | SYSINFO_PROC | SYSINFO_PROC_IO);
+  var what: uint32 = (uint32)(
+    SYSINFO_CPU | SYSINFO_MEM | SYSINFO_DISK | SYSINFO_NET | SYSINFO_PROC | SYSINFO_PROC_IO
+  );
   t_int("open", (int64)sysinfo_open_at(&s, what, root()), 0);
   t_near("first sample busy 0", s.cpu.total.busy, 0.0);
   t_near("first proc cpu 0", s.procs.list[0].cpu_pct, 0.0);
@@ -101,10 +122,16 @@ fn main() -> int32 {
   sysinfo_refresh(&s, what);
   t_near("backwards busy", c->total.busy, 0.0);
   t_near("backwards rx", s.net.ifs[0].rx_bps, 0.0);
-  put("/proc/stat", "cpu  300 0 300 1200 0 0 0 0 0 0\ncpu0 250 0 50 400 0 0 0 0 0 0\nintr 1500 1\nctxt 6000\n");
+  put(
+    "/proc/stat",
+    "cpu  300 0 300 1200 0 0 0 0 0 0\ncpu0 250 0 50 400 0 0 0 0 0 0\nintr 1500 1\nctxt 6000\n"
+  );
   sysinfo_refresh(&s, (uint32)SYSINFO_CPU);
   t_int("offline", (int64)c->logical, 1);
-  put("/proc/100/stat", "100 (other) S 1 100 100 0 -1 0 0 0 0 0 9000 9000 0 0 20 0 1 0 77 1000 10 0\n");
+  put(
+    "/proc/100/stat",
+    "100 (other) S 1 100 100 0 -1 0 0 0 0 0 9000 9000 0 0 20 0 1 0 77 1000 10 0\n"
+  );
   sysinfo_refresh(&s, (uint32)SYSINFO_PROC);
   t_eq("new process", s.procs.list[0].name, "other");
   t_near("reused pid starts at 0", s.procs.list[0].cpu_pct, 0.0);

@@ -1,4 +1,5 @@
-// GPUs: /sys/class/drm cards with their PCI device; NVIDIA figures beyond the name need SYSINFO_GPU_NVSMI.
+// GPUs: /sys/class/drm cards with their PCI device. NVIDIA figures beyond the name need
+// SYSINFO_GPU_NVSMI.
 import "std/mem";
 import "std/fs";
 import "std/time";
@@ -15,7 +16,7 @@ struct SysinfoLxGpuFiles {
   temp: int64;
   power: int64;
   energy: int64;            // microjoules, for Intel
-  sclk: int64;              // Hz (hwmon freq1) or MHz (Intel files)
+  sclk: int64;              // hz (hwmon freq1) or MHz (Intel files)
   sclk_mhz: bool;
   mclk: int64;
   prev_energy: int64;
@@ -31,14 +32,23 @@ export struct SysinfoLxGpu {
 }
 
 // may come back empty.
-export fn sysinfo_lx_pci_names(text: string, vendor: int32, device: int32, vname: string*, dname: string*) {
+export fn sysinfo_lx_pci_names(
+  text: string,
+  vendor: int32,
+  device: int32,
+  vname: string*,
+  dname: string*
+) {
   var s: SysinfoLxScan = sysinfo_lx_scan_str(text);
   var in_vendor: bool = false;
   *vname = sysinfo_lx_view(s.p, 0);
   *dname = sysinfo_lx_view(s.p, 0);
   while (!sysinfo_lx_end(&s)) {
     var c0: uint8 = s.p[s.i];
-    if (c0 == (uint8)35 || c0 == (uint8)10) { sysinfo_lx_next_line(&s); continue; }
+    if (c0 == (uint8)35 || c0 == (uint8)10) {
+      sysinfo_lx_next_line(&s);
+      continue;
+    }
     if (c0 != (uint8)9) {
       if (in_vendor) { return; }   // the next vendor: the device is not listed
       if (sysinfo_lx_at(&s, "C ")) { return; }   // device classes follow the vendors
@@ -67,16 +77,33 @@ fn sysinfo_lx_gpu_add(st: SysinfoLxGpu*, out: SysinfoGpus*) -> SysinfoGpu* {
     var c: int32 = st->cap;
     out->list = (SysinfoGpu*)sysinfo_lx_grow((uint8*)out->list, &c, out->n + 1, sizeof(SysinfoGpu));
     c = st->cap;
-    st->files = (SysinfoLxGpuFiles*)sysinfo_lx_grow((uint8*)st->files, &c, out->n + 1, sizeof(SysinfoLxGpuFiles));
+    st->files = (SysinfoLxGpuFiles*)sysinfo_lx_grow(
+      (uint8*)st->files,
+      &c,
+      out->n + 1,
+      sizeof(SysinfoLxGpuFiles)
+    );
     st->cap = c;
   }
   var g: SysinfoGpu* = &out->list[out->n];
   var f: SysinfoLxGpuFiles* = &st->files[out->n];
-  f->busy = -1; f->vram_used = -1; f->temp = -1; f->power = -1; f->energy = -1;
-  f->sclk = -1; f->mclk = -1; f->prev_energy = -1;
+  f->busy = -1;
+  f->vram_used = -1;
+  f->temp = -1;
+  f->power = -1;
+  f->energy = -1;
+  f->sclk = -1;
+  f->mclk = -1;
+  f->prev_energy = -1;
   g->vendor = SYSINFO_GPU_OTHER;
-  g->util_pct = -1.0; g->mem_used = -1; g->mem_total = -1; g->temp_c = SYSINFO_NA_TEMP;
-  g->power_w = -1.0; g->power_cap_w = -1.0; g->clock_core_mhz = -1.0; g->clock_mem_mhz = -1.0;
+  g->util_pct = -1.0;
+  g->mem_used = -1;
+  g->mem_total = -1;
+  g->temp_c = SYSINFO_NA_TEMP;
+  g->power_w = -1.0;
+  g->power_cap_w = -1.0;
+  g->clock_core_mhz = -1.0;
+  g->clock_mem_mhz = -1.0;
   out->n = out->n + 1;
   return g;
 }
@@ -98,7 +125,10 @@ fn sysinfo_lx_dev_hwmon(p: SysinfoLxPath*, devbase: int64) -> bool {
   sysinfo_lx_path_add(p, "/hwmon");
   var l: SysinfoLxNames;
   var n: int32 = sysinfo_lx_names(sysinfo_lx_path_str(p), "hwmon", &l);
-  if (n <= 0) { sysinfo_lx_names_free(&l); return false; }
+  if (n <= 0) {
+    sysinfo_lx_names_free(&l);
+    return false;
+  }
   sysinfo_lx_path_add(p, "/");
   sysinfo_lx_path_add(p, sysinfo_lx_names_at(&l, 0));
   sysinfo_lx_names_free(&l);
@@ -151,8 +181,13 @@ fn sysinfo_lx_csv_num(t: string) -> float64 {
   return sysinfo_lx_f64(&s);
 }
 
-// Adds nvidia-smi CSV output to the list, including GPUs not seen in sysfs.
-export fn sysinfo_lx_gpu_parse_nvsmi(st: SysinfoLxGpu*, out: SysinfoGpus*, pool: SysinfoLxPool*, text: string) {
+// adds nvidia-smi CSV output to the list, including GPUs not seen in sysfs.
+export fn sysinfo_lx_gpu_parse_nvsmi(
+  st: SysinfoLxGpu*,
+  out: SysinfoGpus*,
+  pool: SysinfoLxPool*,
+  text: string
+) {
   var s: SysinfoLxScan = sysinfo_lx_scan_str(text);
   while (!sysinfo_lx_end(&s)) {
     var line: string = sysinfo_lx_line(&s);
@@ -170,7 +205,10 @@ export fn sysinfo_lx_gpu_parse_nvsmi(st: SysinfoLxGpu*, out: SysinfoGpus*, pool:
     if (nf < 10) { continue; }
     var g: SysinfoGpu* = (SysinfoGpu*)0;
     for i in 0..out->n {
-      if (out->list[i].vendor == SYSINFO_GPU_NVIDIA && sysinfo_lx_same_slot(f[0], out->list[i].pci_slot)) { g = &out->list[i]; }
+      if (out->list[i].vendor == SYSINFO_GPU_NVIDIA &&
+          sysinfo_lx_same_slot(f[0], out->list[i].pci_slot)) {
+        g = &out->list[i];
+      }
     }
     if (g == 0) {
       g = sysinfo_lx_gpu_add(st, out);
@@ -210,7 +248,12 @@ fn sysinfo_lx_nvsmi(st: SysinfoLxGpu*, out: SysinfoGpus*, pool: SysinfoLxPool*) 
   arena_free(arena);
 }
 
-export fn sysinfo_lx_gpu_init(st: SysinfoLxGpu*, c: SysinfoLxCtx*, out: SysinfoGpus*, what: uint32) -> int32 {
+export fn sysinfo_lx_gpu_init(
+  st: SysinfoLxGpu*,
+  c: SysinfoLxCtx*,
+  out: SysinfoGpus*,
+  what: uint32
+) -> int32 {
   st->nvsmi = c->live && (what & (uint32)SYSINFO_GPU_NVSMI) != (uint32)0;
   var pool: SysinfoLxPool* = &st->perm;
   var dir: SysinfoLxPath;
@@ -221,7 +264,9 @@ export fn sysinfo_lx_gpu_init(st: SysinfoLxGpu*, c: SysinfoLxCtx*, out: SysinfoG
   var have_ids: int32 = 0;
   for i in 0..count {
     var cname: string = sysinfo_lx_names_at(&cards, i);
-    if (!sysinfo_lx_all_digits(sysinfo_lx_view(cname.chars + 4, (int64)cname.length - 4))) { continue; }
+    if (!sysinfo_lx_all_digits(sysinfo_lx_view(cname.chars + 4, (int64)cname.length - 4))) {
+      continue;
+    }
     var p: SysinfoLxPath = dir;
     sysinfo_lx_path_add(&p, "/");
     sysinfo_lx_path_add(&p, cname);
@@ -233,11 +278,17 @@ export fn sysinfo_lx_gpu_init(st: SysinfoLxGpu*, c: SysinfoLxCtx*, out: SysinfoG
     var tmp: uint8[64];
     sysinfo_lx_path_add(&p, "/vendor");
     var n: int64 = sysinfo_lx_read_small(sysinfo_lx_path_str(&p), &tmp[0], 64);
-    if (n > 0) { var s: SysinfoLxScan = sysinfo_lx_scan(&tmp[0], n); vendor = (int64)sysinfo_lx_hex(&s); }
+    if (n > 0) {
+      var s: SysinfoLxScan = sysinfo_lx_scan(&tmp[0], n);
+      vendor = (int64)sysinfo_lx_hex(&s);
+    }
     p.n = devbase;
     sysinfo_lx_path_add(&p, "/device");
     n = sysinfo_lx_read_small(sysinfo_lx_path_str(&p), &tmp[0], 64);
-    if (n > 0) { var s: SysinfoLxScan = sysinfo_lx_scan(&tmp[0], n); device = (int64)sysinfo_lx_hex(&s); }
+    if (n > 0) {
+      var s: SysinfoLxScan = sysinfo_lx_scan(&tmp[0], n);
+      device = (int64)sysinfo_lx_hex(&s);
+    }
     if (vendor < 0) { continue; }
     var g: SysinfoGpu* = sysinfo_lx_gpu_add(st, out);
     var f: SysinfoLxGpuFiles* = &st->files[out->n - 1];
@@ -252,12 +303,21 @@ export fn sysinfo_lx_gpu_init(st: SysinfoLxGpu*, c: SysinfoLxCtx*, out: SysinfoG
       have_ids = -1;
       var ip: SysinfoLxPath;
       if (sysinfo_lx_slurp(sysinfo_lx_ctx_path(c, &ip, "/usr/share/hwdata/pci.ids"), &ids) > 0
-          || sysinfo_lx_slurp(sysinfo_lx_ctx_path(c, &ip, "/usr/share/misc/pci.ids"), &ids) > 0) { have_ids = 1; }
+          || sysinfo_lx_slurp(
+            sysinfo_lx_ctx_path(c, &ip, "/usr/share/misc/pci.ids"),
+            &ids
+          ) > 0) { have_ids = 1; }
     }
     var vname: string = sysinfo_lx_view((uint8*)0, 0);
     var dname: string = vname;
     if (have_ids == 1 && device >= 0) {
-      sysinfo_lx_pci_names(sysinfo_lx_view(ids.p, ids.n), (int32)vendor, (int32)device, &vname, &dname);
+      sysinfo_lx_pci_names(
+        sysinfo_lx_view(ids.p, ids.n),
+        (int32)vendor,
+        (int32)device,
+        &vname,
+        &dname
+      );
     }
     if (vname.length == (uint64)0) {
       if (g->vendor == SYSINFO_GPU_AMD) { vname = "AMD"; }
@@ -289,7 +349,10 @@ export fn sysinfo_lx_gpu_init(st: SysinfoLxGpu*, c: SysinfoLxCtx*, out: SysinfoG
       if (f->power < 0) { f->energy = sysinfo_lx_open_at(&p, hb, "/energy1_input"); }
       var capuw: int64 = sysinfo_lx_i64_at(&p, hb, "/power1_cap");
       if (capuw > 0) { g->power_cap_w = (float64)capuw / 1000000.0; }
-      if (f->sclk < 0) { f->sclk = sysinfo_lx_open_at(&p, hb, "/freq1_input"); f->sclk_mhz = false; }
+      if (f->sclk < 0) {
+        f->sclk = sysinfo_lx_open_at(&p, hb, "/freq1_input");
+        f->sclk_mhz = false;
+      }
       f->mclk = sysinfo_lx_open_at(&p, hb, "/freq2_input");
     }
   }
@@ -340,7 +403,11 @@ export fn sysinfo_lx_gpu_refresh(st: SysinfoLxGpu*, c: SysinfoLxCtx*, out: Sysin
       var e: int64 = sysinfo_lx_fd_i64(f->energy, -1);
       g->power_w = -1.0;
       if (e >= 0 && f->prev_energy >= 0 && t > f->prev_ns) {
-        g->power_w = sysinfo_lx_rate(e, f->prev_energy, (float64)(t - f->prev_ns) / 1000000000.0) / 1000000.0;
+        g->power_w = sysinfo_lx_rate(
+          e,
+          f->prev_energy,
+          (float64)(t - f->prev_ns) / 1000000000.0
+        ) / 1000000.0;
       }
       f->prev_energy = e;
       f->prev_ns = t;
@@ -365,8 +432,13 @@ export fn sysinfo_lx_gpu_refresh(st: SysinfoLxGpu*, c: SysinfoLxCtx*, out: Sysin
 export fn sysinfo_lx_gpu_free(st: SysinfoLxGpu*, out: SysinfoGpus*) {
   for i in 0..out->n {
     var f: SysinfoLxGpuFiles* = &st->files[i];
-    sysinfo_lx_close(f->busy); sysinfo_lx_close(f->vram_used); sysinfo_lx_close(f->temp);
-    sysinfo_lx_close(f->power); sysinfo_lx_close(f->energy); sysinfo_lx_close(f->sclk); sysinfo_lx_close(f->mclk);
+    sysinfo_lx_close(f->busy);
+    sysinfo_lx_close(f->vram_used);
+    sysinfo_lx_close(f->temp);
+    sysinfo_lx_close(f->power);
+    sysinfo_lx_close(f->energy);
+    sysinfo_lx_close(f->sclk);
+    sysinfo_lx_close(f->mclk);
   }
   if (st->files != 0) { free(st->files); }
   if (out->list != 0) { free(out->list); }

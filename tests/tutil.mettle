@@ -1,4 +1,4 @@
-// Shared helpers for the test programs.
+// shared helpers for the test programs.
 import "std/io";
 
 var g_checks: int64 = 0;
@@ -26,7 +26,7 @@ export fn t_int(name: string, got: int64, want: int64) {
   if (got != want && g_fails <= 200) { println("  got {got}, want {want}"); }
 }
 
-// Floats within one part in a million (or 1e-9 near zero).
+// floats within one part in a million (or 1e-9 near zero).
 export fn t_near(name: string, got: float64, want: float64) {
   var d: float64 = got - want;
   if (d < 0.0) { d = -d; }
